@@ -44,6 +44,9 @@ let inMemoryDB = JSON.parse(JSON.stringify(initialDb));
 const kvUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const kvToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
+let lastKVFetch = 0;
+const KV_CACHE_TTL = 3000; // Cache cloud read for 3 seconds to keep responses fast
+
 async function syncToKV(data) {
   if (!kvUrl || !kvToken) return false;
   try {
@@ -54,6 +57,7 @@ async function syncToKV(data) {
     });
     return true;
   } catch (err) {
+    console.error('KV write error:', err.message);
     return false;
   }
 }
@@ -70,7 +74,20 @@ async function loadFromKV() {
         return typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
       }
     }
-  } catch (err) {}
+  } catch (err) {
+    console.error('KV load error:', err.message);
+  }
+  return null;
+}
+
+async function refreshFromKV() {
+  if (!kvUrl || !kvToken) return null;
+  const cloudData = await loadFromKV();
+  if (cloudData && typeof cloudData === 'object' && cloudData.settings) {
+    inMemoryDB = cloudData;
+    lastKVFetch = Date.now();
+    return inMemoryDB;
+  }
   return null;
 }
 
@@ -137,21 +154,26 @@ function readDB() {
 }
 
 // Write DB helper
-function writeDB(data) {
+async function writeDB(data) {
   inMemoryDB = data;
+  lastKVFetch = Date.now();
   try {
     fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
   } catch (err) {}
 
-  // Async cloud sync to Vercel KV if configured
+  // Sync to Vercel KV if configured
   if (kvUrl && kvToken) {
-    syncToKV(data).catch(() => {});
+    try {
+      await syncToKV(data);
+    } catch (e) {
+      console.error('Error syncing to KV:', e.message);
+    }
   }
 
-  // Async cloud sync to GitHub if configured
+  // Sync to GitHub if configured
   const ghToken = data?.settings?.storageConfig?.githubToken || process.env.GITHUB_TOKEN;
   if (ghToken) {
-    syncToGitHub(data).catch(() => {});
+    syncToGitHub(data).catch((e) => console.error('Error syncing to GitHub:', e.message));
   }
 
   return true;
@@ -216,6 +238,17 @@ function authenticateToken(req, res, next) {
   });
 }
 
+// Database sync middleware: automatically refreshes inMemoryDB from cloud KV store
+app.use('/api', async (req, res, next) => {
+  if (kvUrl && kvToken) {
+    const now = Date.now();
+    if (now - lastKVFetch > KV_CACHE_TTL) {
+      await refreshFromKV();
+    }
+  }
+  next();
+});
+
 // ----------------- ROUTES -----------------
 
 // 1. Health check
@@ -260,7 +293,7 @@ app.post('/api/auth/change-password', authenticateToken, (req, res) => {
 
   const salt = bcrypt.genSaltSync(10);
   db.admin.passwordHash = bcrypt.hashSync(newPassword, salt);
-  writeDB(db);
+  await writeDB(db);
 
   res.json({ message: 'Password updated successfully' });
 });
@@ -280,7 +313,7 @@ app.get('/api/settings', (req, res) => {
   });
 });
 
-app.post('/api/settings', authenticateToken, (req, res) => {
+app.post('/api/settings', authenticateToken, async (req, res) => {
   const db = readDB();
   if (req.body.settings) {
     db.settings = { ...db.settings, ...req.body.settings };
@@ -291,7 +324,7 @@ app.post('/api/settings', authenticateToken, (req, res) => {
   if (req.body.monetization) {
     db.monetization = { ...db.monetization, ...req.body.monetization };
   }
-  writeDB(db);
+  await writeDB(db);
   res.json({
     message: 'Settings saved',
     settings: db.settings,
@@ -381,7 +414,7 @@ app.get('/api/videos/:id', (req, res) => {
 });
 
 // Videos: Create
-app.post('/api/videos', authenticateToken, (req, res) => {
+app.post('/api/videos', authenticateToken, async (req, res) => {
   const { title, youtubeUrl, description, category, tags, thumbnailUrl, resources, isPublished, featured } = req.body;
   if (!title || !youtubeUrl) {
     return res.status(400).json({ error: 'Title and YouTube URL are required' });
@@ -423,13 +456,13 @@ app.post('/api/videos', authenticateToken, (req, res) => {
   };
 
   db.videos.unshift(newVideo);
-  writeDB(db);
+  await writeDB(db);
 
   res.status(201).json(newVideo);
 });
 
 // Videos: Update
-app.put('/api/videos/:id', authenticateToken, (req, res) => {
+app.put('/api/videos/:id', authenticateToken, async (req, res) => {
   const db = readDB();
   const index = (db.videos || []).findIndex(v => v.id === req.params.id);
 
@@ -462,7 +495,7 @@ app.put('/api/videos/:id', authenticateToken, (req, res) => {
       }))
     };
     db.videos.unshift(newVideo);
-    writeDB(db);
+    await writeDB(db);
     return res.json(newVideo);
   }
 
@@ -497,12 +530,12 @@ app.put('/api/videos/:id', authenticateToken, (req, res) => {
     })) : existing.resources
   };
 
-  writeDB(db);
+  await writeDB(db);
   res.json(db.videos[index]);
 });
 
 // Videos: Delete
-app.delete('/api/videos/:id', authenticateToken, (req, res) => {
+app.delete('/api/videos/:id', authenticateToken, async (req, res) => {
   const db = readDB();
   const index = (db.videos || []).findIndex(v => v.id === req.params.id);
   if (index === -1) {
@@ -511,7 +544,7 @@ app.delete('/api/videos/:id', authenticateToken, (req, res) => {
   }
 
   const removed = db.videos.splice(index, 1)[0];
-  writeDB(db);
+  await writeDB(db);
   res.json({ message: 'Video deleted successfully', deletedId: req.params.id });
 });
 

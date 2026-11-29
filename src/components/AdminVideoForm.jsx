@@ -250,6 +250,10 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
             <p className="text-xs text-slate-400">
               Upload local PDFs & ZIPs, or add Google Drive, Dropbox, & GitHub download links.
             </p>
+            <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-400 font-medium">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>Recommended: Use Google Drive, Dropbox, or GitHub links for 100% permanent, fast, and free downloads.</span>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
