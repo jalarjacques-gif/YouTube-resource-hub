@@ -650,12 +650,17 @@ export default function AdminPage() {
               onClick={() => { setActiveTab('storage'); setEditingVideo(null); }}
               className={`py-3.5 px-4 text-xs font-bold border-b-2 flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'storage'
-                  ? 'border-rose-500 text-rose-400'
+                  ? 'border-sky-500 text-sky-400 bg-sky-950/20'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
               <Cloud className="w-4 h-4 text-sky-400" />
               <span>Cloud Storage & Sync</span>
+              {!storageStatus.hasKV && !storageStatus.hasGitHub && (
+                <span className="text-[10px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded font-mono border border-amber-500/30">
+                  Setup Required
+                </span>
+              )}
             </button>
 
             <button
@@ -689,6 +694,33 @@ export default function AdminPage() {
                     <span>Add New Video</span>
                   </button>
                 </div>
+
+                {/* Storage setup alert banner if not yet connected */}
+                {!storageStatus.hasKV && !storageStatus.hasGitHub && (
+                  <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-950/70 via-slate-900 to-slate-900 border border-sky-800/80 text-sky-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-sky-500/20 flex items-center justify-center text-sky-400 shrink-0">
+                        <Cloud className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-white flex items-center gap-2">
+                          <span>Videos disappearing after refreshing?</span>
+                          <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/30 font-semibold uppercase">Action needed</span>
+                        </p>
+                        <p className="text-[11px] text-slate-300 mt-0.5">
+                          Vercel serverless resets memory on refresh. Connect GitHub Auto-Sync (100% free) to save all videos permanently online.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('storage')}
+                      className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer transition-colors shadow-md"
+                    >
+                      Connect GitHub Auto-Sync →
+                    </button>
+                  </div>
+                )}
 
                 {videos.length > 0 ? (
                   <div className="divide-y divide-slate-800 border border-slate-800 rounded-2xl bg-slate-950 overflow-hidden">
@@ -1102,6 +1134,21 @@ export default function AdminPage() {
                   <h3 className="text-base font-bold text-white">Channel & Website Branding</h3>
                   <p className="text-xs text-slate-400 mt-0.5">Customize what viewers see on the homepage.</p>
                 </div>
+
+                {!storageStatus.hasKV && !storageStatus.hasGitHub && (
+                  <div className="p-3.5 rounded-xl bg-sky-950/40 border border-sky-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <p className="text-xs text-sky-200">
+                      💾 To make branding & tutorial edits permanent across site refreshes, connect <strong>GitHub Auto-Sync</strong>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('storage')}
+                      className="text-xs text-white bg-sky-600 hover:bg-sky-500 px-3.5 py-1.5 rounded-lg font-bold cursor-pointer shrink-0 transition-colors"
+                    >
+                      Connect GitHub Token →
+                    </button>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">Site Title</label>
