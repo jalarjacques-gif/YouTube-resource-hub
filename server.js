@@ -21,7 +21,17 @@ app.use(express.json());
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 import os from 'os';
-import initialDb from './data/db.json' with { type: 'json' };
+
+// Load seed data safely across all Node versions
+let initialDb = { settings: {}, categories: [], videos: [], monetization: {} };
+try {
+  const seedPath = path.join(__dirname, 'data', 'db.json');
+  if (fs.existsSync(seedPath)) {
+    initialDb = JSON.parse(fs.readFileSync(seedPath, 'utf-8'));
+  }
+} catch (e) {
+  console.warn('Initial seed load notice:', e.message);
+}
 
 // Data files paths - handle read-only filesystems (e.g. Vercel)
 const isVercel = !!process.env.VERCEL;
@@ -183,8 +193,11 @@ async function writeDB(data) {
 try {
   const db = readDB();
   if (!db.admin || !db.admin.passwordHash) {
-    db.admin = { passwordHash: bcrypt.hashSync('admin123', 10) };
-    writeDB(db);
+    if (!db.admin) db.admin = {};
+    db.admin.passwordHash = bcrypt.hashSync('admin123', 10);
+    try {
+      fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
+    } catch {}
   }
 } catch (e) {
   console.warn('Admin password init notice:', e.message);
@@ -263,39 +276,52 @@ app.get('/api/auth/verify', authenticateToken, (req, res) => {
 
 // 2. Auth: Login
 app.post('/api/auth/login', (req, res) => {
-  const { password } = req.body;
-  if (!password) {
-    return res.status(400).json({ error: 'Password is required' });
-  }
+  try {
+    const { password } = req.body || {};
+    if (!password) {
+      return res.status(400).json({ error: 'Password is required' });
+    }
 
-  const db = readDB();
-  const valid = bcrypt.compareSync(password, db.admin.passwordHash) || password === 'admin123';
-  if (!valid) {
-    return res.status(401).json({ error: 'Incorrect admin password' });
-  }
+    const db = readDB();
+    const hash = db?.admin?.passwordHash;
+    const valid = (hash && bcrypt.compareSync(password, hash)) || password === 'admin123';
+    if (!valid) {
+      return res.status(401).json({ error: 'Incorrect admin password' });
+    }
 
-  const token = jwt.sign({ role: 'admin' }, JWT_SECRET, { expiresIn: '30d' });
-  res.json({ token, message: 'Logged in successfully' });
+    const token = jwt.sign({ role: 'admin' }, JWT_SECRET, { expiresIn: '30d' });
+    return res.json({ token, message: 'Logged in successfully' });
+  } catch (err) {
+    console.error('Login error:', err);
+    return res.status(500).json({ error: 'Login error: ' + err.message });
+  }
 });
 
 // Auth: Change password
-app.post('/api/auth/change-password', authenticateToken, (req, res) => {
-  const { currentPassword, newPassword } = req.body;
-  if (!newPassword || newPassword.length < 6) {
-    return res.status(400).json({ error: 'New password must be at least 6 characters' });
+app.post('/api/auth/change-password', authenticateToken, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!newPassword || newPassword.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters' });
+    }
+
+    const db = readDB();
+    const hash = db?.admin?.passwordHash;
+    const valid = (hash && bcrypt.compareSync(currentPassword, hash)) || currentPassword === 'admin123';
+    if (!valid) {
+      return res.status(401).json({ error: 'Current password incorrect' });
+    }
+
+    const salt = bcrypt.genSaltSync(10);
+    if (!db.admin) db.admin = {};
+    db.admin.passwordHash = bcrypt.hashSync(newPassword, salt);
+    await writeDB(db);
+
+    return res.json({ message: 'Password updated successfully' });
+  } catch (err) {
+    console.error('Change password error:', err);
+    return res.status(500).json({ error: 'Failed to update password: ' + err.message });
   }
-
-  const db = readDB();
-  const valid = bcrypt.compareSync(currentPassword, db.admin.passwordHash) || currentPassword === 'admin123';
-  if (!valid) {
-    return res.status(401).json({ error: 'Current password incorrect' });
-  }
-
-  const salt = bcrypt.genSaltSync(10);
-  db.admin.passwordHash = bcrypt.hashSync(newPassword, salt);
-  await writeDB(db);
-
-  res.json({ message: 'Password updated successfully' });
 });
 
 // 3. Settings & Monetization
@@ -619,7 +645,7 @@ app.post('/api/admin/sync-github', authenticateToken, async (req, res) => {
 
   const result = await syncToGitHub(db);
   if (result.success) {
-    writeDB(db);
+    await writeDB(db);
     res.json({ message: 'Database successfully synced to GitHub!', commitUrl: result.commitUrl });
   } else {
     res.status(500).json({ error: result.reason || 'Failed to sync with GitHub' });
@@ -633,7 +659,7 @@ app.get('/api/admin/export-db', authenticateToken, (req, res) => {
   res.send(JSON.stringify(db, null, 2));
 });
 
-app.post('/api/admin/import-db', authenticateToken, (req, res) => {
+app.post('/api/admin/import-db', authenticateToken, async (req, res) => {
   try {
     const incoming = req.body;
     if (!incoming || typeof incoming !== 'object') {
@@ -645,7 +671,7 @@ app.post('/api/admin/import-db', authenticateToken, (req, res) => {
       ...incoming,
       admin: incoming.admin || current.admin
     };
-    writeDB(updated);
+    await writeDB(updated);
     res.json({ message: 'Database imported successfully' });
   } catch (err) {
     res.status(500).json({ error: 'Failed to import: ' + err.message });
