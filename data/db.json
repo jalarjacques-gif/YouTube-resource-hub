@@ -1,7 +1,5 @@
 {
-  "admin": {
-    "passwordHash": "$2a$10$wT0X8rW6J.eO.t/kQ6lV7.Xl29M3pXpZ6sB9gKzJ5o4mN2q8bV6v6"
-  },
+  "admin": {},
   "settings": {
     "siteTitle": "jacquestech",
     "creatorName": "Jacques",
@@ -21,8 +19,7 @@
       }
     ],
     "storageConfig": {
-      "githubRepo": "jalarjacques-gif/YouTube-resource-hub",
-      "githubToken": ""
+      "githubRepo": "jalarjacques-gif/YouTube-resource-hub"
     }
   },
   "monetization": {
