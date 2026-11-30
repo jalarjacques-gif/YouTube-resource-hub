@@ -125,7 +125,15 @@ async function syncToGitHub(data) {
       }
     } catch (e) {}
 
+    // Deep clone data and strip sensitive credentials before committing to git
     const cleanData = JSON.parse(JSON.stringify(data));
+    if (cleanData.settings?.storageConfig?.githubToken) {
+      delete cleanData.settings.storageConfig.githubToken;
+    }
+    if (cleanData.admin?.passwordHash) {
+      delete cleanData.admin.passwordHash;
+    }
+
     const contentBase64 = Buffer.from(JSON.stringify(cleanData, null, 2), 'utf-8').toString('base64');
 
     const putRes = await fetch(getUrl, {
@@ -327,8 +335,12 @@ app.post('/api/auth/change-password', authenticateToken, async (req, res) => {
 // 3. Settings & Monetization
 app.get('/api/settings', (req, res) => {
   const db = readDB();
+  const safeSettings = JSON.parse(JSON.stringify(db.settings || {}));
+  if (safeSettings.storageConfig?.githubToken) {
+    delete safeSettings.storageConfig.githubToken;
+  }
   res.json({
-    settings: db.settings || {},
+    settings: safeSettings,
     categories: db.categories || [],
     monetization: db.monetization || {
       ads: { enabled: true, adSenseClientId: '', topBannerHtml: '', inFeedBannerHtml: '', modalBannerHtml: '' },
