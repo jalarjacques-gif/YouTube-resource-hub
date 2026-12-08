@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, Download, Share2, Eye, Calendar, Check, Edit2 } from 'lucide-react';
+import { Play, Download, Share2, Eye, Calendar, Check, Edit2, Camera } from 'lucide-react';
 import ResourceBadge from './ResourceBadge';
 
 export default function VideoCard({ video, onSelect, onEdit, isAdmin }) {
@@ -18,6 +18,7 @@ export default function VideoCard({ video, onSelect, onEdit, isAdmin }) {
     : '';
 
   const resourcesCount = video.resources?.length || 0;
+  const stepsCount = video.steps?.length || 0;
 
   return (
     <div
@@ -69,11 +70,19 @@ export default function VideoCard({ video, onSelect, onEdit, isAdmin }) {
           </div>
         </div>
 
-        {/* Bottom Resource Count Pill on image */}
+        {/* Bottom Resource & Steps Pills on image */}
         <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-slate-300">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-500/90 text-white text-[11px] font-bold shadow">
-            <Download className="w-3.5 h-3.5" />
-            <span>{resourcesCount} {resourcesCount === 1 ? 'Resource' : 'Resources'}</span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-500/90 text-white text-[11px] font-bold shadow">
+              <Download className="w-3.5 h-3.5" />
+              <span>{resourcesCount} {resourcesCount === 1 ? 'Resource' : 'Resources'}</span>
+            </div>
+            {stepsCount > 0 && (
+              <div className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sky-600/90 text-white text-[11px] font-bold shadow">
+                <Camera className="w-3 h-3" />
+                <span>{stepsCount} Steps</span>
+              </div>
+            )}
           </div>
 
           <button

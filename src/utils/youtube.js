@@ -10,9 +10,16 @@ export function getYouTubeThumbnail(videoId, quality = 'maxresdefault') {
   return `https://img.youtube.com/vi/${videoId}/${quality}.jpg`;
 }
 
-export function getYouTubeEmbedUrl(videoId) {
+export function getYouTubeEmbedUrl(videoId, { autoplay = 0, start = 0 } = {}) {
   if (!videoId) return '';
-  return `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`;
+  const params = new URLSearchParams({
+    autoplay: autoplay ? '1' : '0',
+    rel: '0'
+  });
+  if (start > 0) {
+    params.set('start', String(Math.floor(start)));
+  }
+  return `https://www.youtube.com/embed/${videoId}?${params.toString()}`;
 }
 
 export function formatNumber(num) {

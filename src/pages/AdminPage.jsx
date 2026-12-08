@@ -141,6 +141,9 @@ export default function AdminPage() {
       });
       const data = await res.json();
       if (res.ok) {
+        if (githubTokenInput?.trim()) {
+          localStorage.setItem('yt_hub_github_token', githubTokenInput.trim());
+        }
         setSyncMsg({ text: data.message || 'Successfully committed database to GitHub!', type: 'success' });
         await loadData(token);
       } else {
@@ -241,12 +244,14 @@ export default function AdminPage() {
     try {
       const url = videoId ? `/api/videos/${videoId}` : '/api/videos';
       const method = videoId ? 'PUT' : 'POST';
+      const ghToken = localStorage.getItem('yt_hub_github_token') || '';
 
       const res = await fetch(url, {
         method,
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          ...(ghToken ? { 'x-github-token': ghToken } : {})
         },
         body: JSON.stringify(formData)
       });
@@ -276,10 +281,14 @@ export default function AdminPage() {
     try {
       // Optimistically remove from state so the user sees immediate feedback
       setVideos((prev) => prev.filter((v) => v.id !== videoId));
+      const ghToken = localStorage.getItem('yt_hub_github_token') || '';
 
       const res = await fetch(`/api/videos/${videoId}`, {
         method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          ...(ghToken ? { 'x-github-token': ghToken } : {})
+        }
       });
 
       if (res.status === 401 || res.status === 403) {
@@ -308,11 +317,13 @@ export default function AdminPage() {
     if (!newCats.includes('All')) newCats.unshift('All');
 
     try {
+      const ghToken = localStorage.getItem('yt_hub_github_token') || '';
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          ...(ghToken ? { 'x-github-token': ghToken } : {})
         },
         body: JSON.stringify({ settings: settingsForm, categories: newCats })
       });
@@ -343,11 +354,13 @@ export default function AdminPage() {
   const handleMonetizationSubmit = async (e) => {
     e.preventDefault();
     try {
+      const ghToken = localStorage.getItem('yt_hub_github_token') || '';
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          ...(ghToken ? { 'x-github-token': ghToken } : {})
         },
         body: JSON.stringify({ monetization: monetizationForm })
       });
@@ -745,6 +758,14 @@ export default function AdminPage() {
                                 <span className="font-mono text-rose-400 text-[11px]">
                                   {vid.resources?.length || 0} Files
                                 </span>
+                                {vid.steps?.length > 0 && (
+                                  <>
+                                    <span>•</span>
+                                    <span className="font-mono text-sky-400 text-[11px]">
+                                      {vid.steps.length} Visual Steps
+                                    </span>
+                                  </>
+                                )}
                                 <span>•</span>
                                 <span className="font-mono text-emerald-400 text-[11px]">
                                   {downloadsForVid} downloads

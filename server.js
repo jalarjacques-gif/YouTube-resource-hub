@@ -17,7 +17,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'yt-resource-hub-super-secret-key-2
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '6mb' }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 import os from 'os';
@@ -38,6 +38,7 @@ const isVercel = !!process.env.VERCEL;
 const DATA_DIR = isVercel ? path.join(os.tmpdir(), 'yt-data') : path.join(__dirname, 'data');
 const DB_FILE = isVercel ? path.join(os.tmpdir(), 'yt-data', 'db.json') : path.join(DATA_DIR, 'db.json');
 const UPLOADS_DIR = isVercel ? path.join(os.tmpdir(), 'uploads') : path.join(__dirname, 'uploads');
+const STEP_IMAGES_DIR = isVercel ? path.join(os.tmpdir(), 'step-images') : path.join(__dirname, 'public', 'step-images');
 
 try {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -45,6 +46,10 @@ try {
 
 try {
   if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+} catch (e) {}
+
+try {
+  if (!fs.existsSync(STEP_IMAGES_DIR)) fs.mkdirSync(STEP_IMAGES_DIR, { recursive: true });
 } catch (e) {}
 
 // In-memory cache for serverless environments (always seeded with complete initialDb)
@@ -101,62 +106,76 @@ async function refreshFromKV() {
   return null;
 }
 
+// Generic GitHub file commit helper with retry on 409 branch head race
+async function commitFileToGitHub(repo, token, filePath, contentBase64, message) {
+  if (!token) return { success: false, reason: 'No GitHub token configured' };
+  const getUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
+  const headers = {
+    'Authorization': `Bearer ${token}`,
+    'Accept': 'application/vnd.github.v3+json',
+    'User-Agent': 'jacquestech-app'
+  };
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      let sha = null;
+      try {
+        const getRes = await fetch(getUrl, { headers });
+        if (getRes.ok) {
+          const getJson = await getRes.json();
+          sha = getJson.sha;
+        }
+      } catch (e) {}
+
+      const putRes = await fetch(getUrl, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message,
+          content: contentBase64,
+          sha: sha || undefined,
+          branch: 'main'
+        })
+      });
+
+      if (putRes.ok) {
+        const putJson = await putRes.json();
+        return { success: true, commitUrl: putJson.commit?.html_url };
+      }
+
+      const errText = await putRes.text();
+      if (putRes.status === 409 && attempt === 0 && !errText.includes('Secret detected')) {
+        await new Promise((r) => setTimeout(r, 350));
+        continue;
+      }
+      return { success: false, reason: `GitHub error ${putRes.status}: ${errText}` };
+    } catch (err) {
+      return { success: false, reason: err.message };
+    }
+  }
+  return { success: false, reason: 'GitHub commit conflict after retry' };
+}
+
 // GitHub Auto-Sync helper (commits updates to data/db.json in GitHub repo)
 async function syncToGitHub(data) {
   const repo = data?.settings?.storageConfig?.githubRepo || process.env.GITHUB_REPO || 'jalarjacques-gif/YouTube-resource-hub';
   const token = data?.settings?.storageConfig?.githubToken || process.env.GITHUB_TOKEN;
   if (!token) return { success: false, reason: 'No GitHub token configured' };
 
-  try {
-    const filePath = 'data/db.json';
-    const getUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
-    const headers = {
-      'Authorization': `Bearer ${token}`,
-      'Accept': 'application/vnd.github.v3+json',
-      'User-Agent': 'jacquestech-app'
-    };
-
-    let sha = null;
-    try {
-      const getRes = await fetch(getUrl, { headers });
-      if (getRes.ok) {
-        const getJson = await getRes.json();
-        sha = getJson.sha;
-      }
-    } catch (e) {}
-
-    // Deep clone data and strip sensitive credentials before committing to git
-    const cleanData = JSON.parse(JSON.stringify(data));
-    if (cleanData.settings?.storageConfig?.githubToken) {
-      delete cleanData.settings.storageConfig.githubToken;
-    }
-    if (cleanData.admin?.passwordHash) {
-      delete cleanData.admin.passwordHash;
-    }
-
-    const contentBase64 = Buffer.from(JSON.stringify(cleanData, null, 2), 'utf-8').toString('base64');
-
-    const putRes = await fetch(getUrl, {
-      method: 'PUT',
-      headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: 'Update content via JacquesTech Admin [skip ci]',
-        content: contentBase64,
-        sha: sha || undefined,
-        branch: 'main'
-      })
-    });
-
-    if (putRes.ok) {
-      const putJson = await putRes.json();
-      return { success: true, commitUrl: putJson.commit?.html_url };
-    } else {
-      const errText = await putRes.text();
-      return { success: false, reason: `GitHub error ${putRes.status}: ${errText}` };
-    }
-  } catch (err) {
-    return { success: false, reason: err.message };
+  // Deep clone data and strip sensitive credentials before committing to git
+  const cleanData = JSON.parse(JSON.stringify(data));
+  if (cleanData.settings?.storageConfig?.githubToken) {
+    delete cleanData.settings.storageConfig.githubToken;
   }
+  if (cleanData.settings?.storageConfig?.geminiApiKey) {
+    delete cleanData.settings.storageConfig.geminiApiKey;
+  }
+  if (cleanData.admin?.passwordHash) {
+    delete cleanData.admin.passwordHash;
+  }
+
+  const contentBase64 = Buffer.from(JSON.stringify(cleanData, null, 2), 'utf-8').toString('base64');
+  return commitFileToGitHub(repo, token, 'data/db.json', contentBase64, 'Update content via JacquesTech Admin [skip ci]');
 }
 
 // Read DB helper with multi-tier fallback
@@ -188,10 +207,14 @@ async function writeDB(data) {
     }
   }
 
-  // Sync to GitHub if configured
+  // Sync to GitHub if configured (awaited so Vercel doesn't freeze before completion)
   const ghToken = data?.settings?.storageConfig?.githubToken || process.env.GITHUB_TOKEN;
   if (ghToken) {
-    syncToGitHub(data).catch((e) => console.error('Error syncing to GitHub:', e.message));
+    try {
+      await syncToGitHub(data);
+    } catch (e) {
+      console.error('Error syncing to GitHub:', e.message);
+    }
   }
 
   return true;
@@ -339,6 +362,9 @@ app.get('/api/settings', (req, res) => {
   if (safeSettings.storageConfig?.githubToken) {
     delete safeSettings.storageConfig.githubToken;
   }
+  if (safeSettings.storageConfig?.geminiApiKey) {
+    delete safeSettings.storageConfig.geminiApiKey;
+  }
   res.json({
     settings: safeSettings,
     categories: db.categories || [],
@@ -353,6 +379,7 @@ app.get('/api/settings', (req, res) => {
 
 app.post('/api/settings', authenticateToken, async (req, res) => {
   const db = readDB();
+  applyRuntimeTokens(req, db);
   if (req.body.settings) {
     db.settings = { ...db.settings, ...req.body.settings };
   }
@@ -451,14 +478,138 @@ app.get('/api/videos/:id', (req, res) => {
   res.json(video);
 });
 
+// Helper: Normalize step items for a tutorial
+function formatTimestamp(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function parseTimestampToSeconds(ts) {
+  if (typeof ts === 'number' && !Number.isNaN(ts)) return Math.max(0, Math.floor(ts));
+  if (!ts || typeof ts !== 'string') return 0;
+  const parts = ts.trim().split(':').map((n) => parseInt(n, 10));
+  if (parts.some((n) => Number.isNaN(n))) return 0;
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return parts[0] || 0;
+}
+
+function normalizeSteps(steps) {
+  if (!Array.isArray(steps)) return [];
+  return steps.map((st, idx) => {
+    const secs = st.timestampSeconds !== undefined
+      ? Math.max(0, Math.floor(Number(st.timestampSeconds) || 0))
+      : parseTimestampToSeconds(st.timestamp);
+    return {
+      id: st.id || `step-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`,
+      stepNumber: idx + 1,
+      timestamp: st.timestamp || formatTimestamp(secs),
+      timestampSeconds: secs,
+      title: st.title || `Step ${idx + 1}`,
+      description: st.description || '',
+      screenshotUrl: st.screenshotUrl || ''
+    };
+  });
+}
+
+// Parse timestamps/chapters from YouTube description text
+function parseChaptersFromText(text) {
+  if (!text || typeof text !== 'string') return [];
+  const lines = text.split(/\r?\n/);
+  const chapters = [];
+  const regex = /(?:^|[\s\[(\-])(\d{1,2}:)?(\d{1,2}):(\d{2})(?:[\])\s\-–—:|]+)(.+)$/;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const match = line.match(regex);
+    if (match) {
+      const hrs = match[1] ? parseInt(match[1].replace(':', ''), 10) : 0;
+      const mins = parseInt(match[2], 10);
+      const secs = parseInt(match[3], 10);
+      const totalSeconds = hrs * 3600 + mins * 60 + secs;
+      const label = match[4].replace(/^[\-–—:|•\s]+/, '').trim();
+      if (label) {
+        chapters.push({
+          stepNumber: chapters.length + 1,
+          timestamp: formatTimestamp(totalSeconds),
+          timestampSeconds: totalSeconds,
+          title: label.length > 70 ? label.slice(0, 67) + '...' : label,
+          description: label,
+          screenshotUrl: ''
+        });
+      }
+    }
+  }
+  return chapters;
+}
+
+// Fetch basic YouTube metadata (oEmbed + public page description/duration)
+async function fetchYouTubeMetadata(ytId, youtubeUrl) {
+  const result = { title: '', description: '', durationSeconds: 0 };
+  if (!ytId) return result;
+
+  try {
+    const oembedRes = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${ytId}&format=json`, {
+      signal: AbortSignal.timeout(6000)
+    });
+    if (oembedRes.ok) {
+      const ojson = await oembedRes.json();
+      if (ojson.title) result.title = ojson.title;
+    }
+  } catch (e) {}
+
+  try {
+    const watchRes = await fetch(`https://www.youtube.com/watch?v=${ytId}&hl=en`, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9'
+      },
+      signal: AbortSignal.timeout(7000)
+    });
+    if (watchRes.ok) {
+      const html = await watchRes.text();
+      const descMatch = html.match(/"shortDescription":"((?:\\.|[^"\\])*)"/);
+      if (descMatch) {
+        try {
+          result.description = JSON.parse(`"${descMatch[1]}"`);
+        } catch {}
+      }
+      const lenMatch = html.match(/"lengthSeconds":"(\d+)"/);
+      if (lenMatch) {
+        result.durationSeconds = parseInt(lenMatch[1], 10) || 0;
+      }
+    }
+  } catch (e) {}
+
+  return result;
+}
+
+// Recover runtime GitHub token if passed by authenticated admin after serverless cold start
+function applyRuntimeTokens(req, db) {
+  const headerGh = req.headers['x-github-token'];
+  if (headerGh && typeof headerGh === 'string' && !db.settings?.storageConfig?.githubToken) {
+    if (!db.settings) db.settings = {};
+    if (!db.settings.storageConfig) db.settings.storageConfig = {};
+    db.settings.storageConfig.githubToken = headerGh.trim();
+  }
+}
+
 // Videos: Create
 app.post('/api/videos', authenticateToken, async (req, res) => {
-  const { title, youtubeUrl, description, category, tags, thumbnailUrl, resources, isPublished, featured } = req.body;
+  const { title, youtubeUrl, description, category, tags, thumbnailUrl, resources, steps, isPublished, featured } = req.body;
   if (!title || !youtubeUrl) {
     return res.status(400).json({ error: 'Title and YouTube URL are required' });
   }
 
   const db = readDB();
+  applyRuntimeTokens(req, db);
   const ytId = extractYouTubeId(youtubeUrl);
   const fallbackThumb = ytId ? `https://img.youtube.com/vi/${ytId}/maxresdefault.jpg` : '';
 
@@ -481,6 +632,7 @@ app.post('/api/videos', authenticateToken, async (req, res) => {
     isPublished: isPublished !== false,
     featured: !!featured,
     views: 0,
+    steps: normalizeSteps(steps),
     resources: (resources || []).map(r => ({
       id: r.id || `res-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       title: r.title || 'Downloadable Resource',
@@ -502,6 +654,7 @@ app.post('/api/videos', authenticateToken, async (req, res) => {
 // Videos: Update
 app.put('/api/videos/:id', authenticateToken, async (req, res) => {
   const db = readDB();
+  applyRuntimeTokens(req, db);
   const index = (db.videos || []).findIndex(v => v.id === req.params.id);
 
   if (index === -1) {
@@ -521,6 +674,7 @@ app.put('/api/videos/:id', authenticateToken, async (req, res) => {
       isPublished: req.body.isPublished !== false,
       featured: !!req.body.featured,
       views: 0,
+      steps: normalizeSteps(req.body.steps),
       resources: (req.body.resources || []).map(r => ({
         id: r.id || `res-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         title: r.title || 'Resource',
@@ -538,7 +692,7 @@ app.put('/api/videos/:id', authenticateToken, async (req, res) => {
   }
 
   const existing = db.videos[index];
-  const { title, youtubeUrl, description, category, tags, thumbnailUrl, resources, isPublished, featured } = req.body;
+  const { title, youtubeUrl, description, category, tags, thumbnailUrl, resources, steps, isPublished, featured } = req.body;
 
   let ytId = existing.youtubeId;
   if (youtubeUrl && youtubeUrl !== existing.youtubeUrl) {
@@ -556,6 +710,7 @@ app.put('/api/videos/:id', authenticateToken, async (req, res) => {
     tags: tags !== undefined ? (Array.isArray(tags) ? tags : tags.split(',').map(t => t.trim()).filter(Boolean)) : existing.tags,
     isPublished: isPublished !== undefined ? isPublished : existing.isPublished,
     featured: featured !== undefined ? featured : existing.featured,
+    steps: steps !== undefined ? normalizeSteps(steps) : (existing.steps || []),
     resources: resources !== undefined ? resources.map(r => ({
       id: r.id || `res-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       title: r.title || 'Resource',
@@ -575,6 +730,7 @@ app.put('/api/videos/:id', authenticateToken, async (req, res) => {
 // Videos: Delete
 app.delete('/api/videos/:id', authenticateToken, async (req, res) => {
   const db = readDB();
+  applyRuntimeTokens(req, db);
   const index = (db.videos || []).findIndex(v => v.id === req.params.id);
   if (index === -1) {
     // Idempotent: video is already deleted or not in database
@@ -631,15 +787,388 @@ app.get('/api/admin/storage-status', authenticateToken, (req, res) => {
   const db = readDB();
   const hasKV = !!(kvUrl && kvToken);
   const hasGitHub = !!(db.settings?.storageConfig?.githubToken || process.env.GITHUB_TOKEN);
+  const hasGeminiKey = !!(db.settings?.storageConfig?.geminiApiKey || process.env.GEMINI_API_KEY);
   const repo = db.settings?.storageConfig?.githubRepo || process.env.GITHUB_REPO || 'jalarjacques-gif/YouTube-resource-hub';
 
   res.json({
     hasKV,
     hasGitHub,
+    hasGeminiKey,
     repo,
     isVercel,
     storageMode: hasKV ? 'Vercel KV (Realtime)' : (hasGitHub ? 'GitHub Auto-Sync (Permanent Cloud)' : 'Serverless Local')
   });
+});
+
+// 9. Step Screenshot Upload & Permanent Cloud Serving
+app.post('/api/upload-step-image', authenticateToken, async (req, res) => {
+  try {
+    const { imageBase64, filename } = req.body || {};
+    if (!imageBase64 || typeof imageBase64 !== 'string') {
+      return res.status(400).json({ error: 'imageBase64 is required' });
+    }
+
+    const match = imageBase64.match(/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i);
+    const ext = match ? (match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase()) : 'jpg';
+    const rawBase64 = match ? match[2] : imageBase64.replace(/^data:[^;]+;base64,/, '');
+
+    const buffer = Buffer.from(rawBase64, 'base64');
+    if (buffer.length > 3 * 1024 * 1024) {
+      return res.status(400).json({ error: 'Image must be smaller than 3 MB' });
+    }
+
+    const cleanBase = (filename || 'step')
+      .replace(/\.[^/.]+$/, '')
+      .replace(/[^a-zA-Z0-9_-]/g, '_')
+      .slice(0, 40) || 'step';
+    const safeFilename = `${cleanBase}-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}.${ext}`;
+
+    // Save locally / tmp cache
+    try {
+      fs.writeFileSync(path.join(STEP_IMAGES_DIR, safeFilename), buffer);
+    } catch {}
+
+    const db = readDB();
+    applyRuntimeTokens(req, db);
+    const ghToken = db.settings?.storageConfig?.githubToken || process.env.GITHUB_TOKEN;
+    const repo = db.settings?.storageConfig?.githubRepo || process.env.GITHUB_REPO || 'jalarjacques-gif/YouTube-resource-hub';
+
+    let persistent = false;
+
+    if (kvUrl && kvToken) {
+      try {
+        await fetch(`${kvUrl}/set/jacquestech_img:${safeFilename}`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${kvToken}` },
+          body: rawBase64
+        });
+        persistent = true;
+      } catch (e) {
+        console.error('KV image write error:', e.message);
+      }
+    }
+
+    if (ghToken) {
+      const ghRes = await commitFileToGitHub(
+        repo,
+        ghToken,
+        `public/step-images/${safeFilename}`,
+        rawBase64,
+        `Add tutorial step screenshot ${safeFilename} [skip ci]`
+      );
+      if (ghRes.success) persistent = true;
+    }
+
+    // If serverless with neither KV nor GitHub connected yet, return data URL fallback for small images
+    if (isVercel && !persistent && buffer.length <= 220 * 1024) {
+      return res.json({
+        success: true,
+        url: `data:image/${ext === 'jpg' ? 'jpeg' : ext};base64,${rawBase64}`,
+        filename: safeFilename,
+        persistent: false
+      });
+    }
+
+    return res.json({
+      success: true,
+      url: `/api/step-images/${safeFilename}`,
+      filename: safeFilename,
+      persistent: persistent || !isVercel
+    });
+  } catch (err) {
+    console.error('Step image upload error:', err);
+    return res.status(500).json({ error: 'Failed to save step image: ' + err.message });
+  }
+});
+
+app.get('/api/step-images/:filename', async (req, res) => {
+  try {
+    const filename = path.basename(req.params.filename || '');
+    if (!filename || !/^[a-zA-Z0-9._-]+$/.test(filename)) {
+      return res.status(400).send('Invalid filename');
+    }
+
+    const ext = path.extname(filename).toLowerCase();
+    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+
+    const localPath = path.join(STEP_IMAGES_DIR, filename);
+    if (fs.existsSync(localPath)) {
+      res.setHeader('Content-Type', mime);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.sendFile(localPath);
+    }
+
+    // Check bundled public/step-images if running on Vercel
+    const bundledPath = path.join(__dirname, 'public', 'step-images', filename);
+    if (fs.existsSync(bundledPath)) {
+      res.setHeader('Content-Type', mime);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.sendFile(bundledPath);
+    }
+
+    // Check Vercel KV
+    if (kvUrl && kvToken) {
+      try {
+        const kvRes = await fetch(`${kvUrl}/get/jacquestech_img:${filename}`, {
+          headers: { Authorization: `Bearer ${kvToken}` }
+        });
+        if (kvRes.ok) {
+          const kvJson = await kvRes.json();
+          if (kvJson.result) {
+            const buf = Buffer.from(kvJson.result, 'base64');
+            try { fs.writeFileSync(localPath, buf); } catch {}
+            res.setHeader('Content-Type', mime);
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            return res.send(buf);
+          }
+        }
+      } catch {}
+    }
+
+    // Fetch from GitHub repository public/step-images/<filename>
+    const db = readDB();
+    const repo = db.settings?.storageConfig?.githubRepo || process.env.GITHUB_REPO || 'jalarjacques-gif/YouTube-resource-hub';
+    const ghToken = db.settings?.storageConfig?.githubToken || process.env.GITHUB_TOKEN;
+
+    const rawUrl = `https://raw.githubusercontent.com/${repo}/main/public/step-images/${filename}`;
+    const headers = ghToken ? { Authorization: `Bearer ${ghToken}` } : {};
+    const ghRes = await fetch(rawUrl, { headers, signal: AbortSignal.timeout(8000) });
+    if (ghRes.ok) {
+      const arrayBuf = await ghRes.arrayBuffer();
+      const buf = Buffer.from(arrayBuf);
+      try { fs.writeFileSync(localPath, buf); } catch {}
+      res.setHeader('Content-Type', mime);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.send(buf);
+    }
+
+    return res.status(404).send('Step image not found');
+  } catch (err) {
+    return res.status(500).send('Failed to load step image');
+  }
+});
+
+// 10. Automatic Video Step Extractor (Gemini AI Video/Frames + YouTube Chapters)
+app.post('/api/admin/extract-steps', authenticateToken, async (req, res) => {
+  try {
+    const { youtubeUrl, title, description, geminiApiKey, stepCount, capturedFrames } = req.body || {};
+    const db = readDB();
+    const apiKey = (geminiApiKey || db.settings?.storageConfig?.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
+    const ytId = extractYouTubeId(youtubeUrl);
+    const ytMeta = ytId ? await fetchYouTubeMetadata(ytId, youtubeUrl) : { title: '', description: '', durationSeconds: 0 };
+
+    const effectiveTitle = (title || ytMeta.title || '').trim();
+    const effectiveDesc = (description || ytMeta.description || '').trim();
+    const desiredCount = Math.min(Math.max(parseInt(stepCount, 10) || 6, 3), 15);
+
+    // First check if chapters/timestamps already exist in YouTube/pasted description
+    const parsedChapters = parseChaptersFromText(effectiveDesc);
+
+    const callGemini = async (parts) => {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const gRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.2
+          }
+        }),
+        signal: AbortSignal.timeout(45000)
+      });
+      const gJson = await gRes.json();
+      if (!gRes.ok) {
+        const msg = gJson?.error?.message || `Gemini HTTP ${gRes.status}`;
+        throw new Error(msg);
+      }
+      const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+      return JSON.parse(cleaned);
+    };
+
+    // Method A: Gemini analyzing captured frames from local MP4 (if provided)
+    if (apiKey && Array.isArray(capturedFrames) && capturedFrames.length > 0) {
+      try {
+        const frameParts = [];
+        const framePromptLines = capturedFrames.map((f, i) => `Frame ${i + 1}: at timestamp ${f.timestamp} (${f.timestampSeconds}s)`).join('\n');
+        frameParts.push({
+          text: `You are analyzing screenshots extracted sequentially (start screen to end screen) from a tech tutorial video titled "${effectiveTitle || 'Tech Tutorial'}".
+${effectiveDesc ? `Tutorial context/notes:\n${effectiveDesc}\n` : ''}
+Below are ${capturedFrames.length} frames in chronological order:
+${framePromptLines}
+
+For EACH frame in order, write a clear, accurate step title and beginner-friendly instructions describing the exact settings, buttons, or commands shown on that screen so a viewer can follow the tutorial without watching the whole video.
+Return strict JSON with this schema:
+{
+  "title": "Suggested tutorial title if missing",
+  "overview": "Short 1-2 sentence tutorial summary",
+  "steps": [
+    {
+      "stepNumber": 1,
+      "timestamp": "00:00",
+      "timestampSeconds": 0,
+      "title": "Short action title",
+      "description": "Clear 1-3 sentence explanation of what to configure or click on this screen."
+    }
+  ]
+}`
+        });
+
+        for (const frame of capturedFrames) {
+          const b64Match = (frame.imageBase64 || '').match(/^data:(image\/[a-zA-Z]+);base64,(.+)$/);
+          if (b64Match) {
+            frameParts.push({
+              inline_data: {
+                mime_type: b64Match[1],
+                data: b64Match[2]
+              }
+            });
+          }
+        }
+
+        const parsed = await callGemini(frameParts);
+        const steps = normalizeSteps((parsed.steps || []).map((st, idx) => ({
+          ...st,
+          timestamp: capturedFrames[idx]?.timestamp || st.timestamp,
+          timestampSeconds: capturedFrames[idx]?.timestampSeconds ?? st.timestampSeconds
+        })));
+
+        return res.json({
+          steps,
+          title: parsed.title || effectiveTitle,
+          overview: parsed.overview || '',
+          durationSeconds: ytMeta.durationSeconds,
+          source: 'gemini-frames'
+        });
+      } catch (err) {
+        console.warn('Gemini frame analysis fallback:', err.message);
+      }
+    }
+
+    // Method B: Gemini directly watching public YouTube URL
+    if (apiKey && ytId) {
+      try {
+        const cleanWatchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+        const aiResult = await callGemini([
+          {
+            file_data: {
+              file_uri: cleanWatchUrl
+            }
+          },
+          {
+            text: `Watch this entire tutorial video carefully from start screen to end screen and divide it into clear chronological step-by-step sections (${desiredCount} to 10 steps depending on how many distinct setting screens are shown).
+${effectiveTitle ? `Video Title: ${effectiveTitle}` : ''}
+${effectiveDesc ? `Creator Notes: ${effectiveDesc}` : ''}
+
+For every step:
+- Give the exact timestamp ("MM:SS") and timestampSeconds (integer) where that screen/setting is clearly visible in the video so a screenshot captured at that exact second shows the screen clearly.
+- Give a concise step title (e.g., "Open Developer Options").
+- Give clear, actionable instructions describing exactly what the viewer sees and needs to set/click on that screen.
+
+Return strict JSON:
+{
+  "title": "Tutorial Title",
+  "overview": "Concise 2-sentence summary of what the tutorial accomplishes.",
+  "steps": [
+    {
+      "stepNumber": 1,
+      "timestamp": "00:08",
+      "timestampSeconds": 8,
+      "title": "Short step title",
+      "description": "Clear step-by-step instruction for this screen."
+    }
+  ]
+}`
+          }
+        ]);
+
+        return res.json({
+          steps: normalizeSteps(aiResult.steps || []),
+          title: aiResult.title || effectiveTitle,
+          overview: aiResult.overview || '',
+          durationSeconds: ytMeta.durationSeconds,
+          source: 'gemini-video'
+        });
+      } catch (videoErr) {
+        console.warn('Gemini YouTube URL direct analysis failed:', videoErr.message);
+
+        // Method C: Gemini from chapters/description text if URL wasn't public or readable
+        if (effectiveDesc || effectiveTitle) {
+          try {
+            const textResult = await callGemini([
+              {
+                text: `Convert the following YouTube tutorial information into ${desiredCount} clear chronological step-by-step instructions.
+Title: ${effectiveTitle}
+Duration: ${ytMeta.durationSeconds ? `${ytMeta.durationSeconds} seconds` : 'Unknown'}
+Description/Notes:
+${effectiveDesc}
+
+Return strict JSON:
+{
+  "title": "${effectiveTitle}",
+  "overview": "Concise summary",
+  "steps": [
+    {
+      "stepNumber": 1,
+      "timestamp": "00:00",
+      "timestampSeconds": 0,
+      "title": "Short title",
+      "description": "Detailed setting instruction"
+    }
+  ]
+}`
+              }
+            ]);
+
+            return res.json({
+              steps: normalizeSteps(textResult.steps || []),
+              title: textResult.title || effectiveTitle,
+              overview: textResult.overview || '',
+              durationSeconds: ytMeta.durationSeconds,
+              source: 'gemini-text',
+              warning: `Note: Direct YouTube video access returned (${videoErr.message}). Steps were generated from the video title & description. Select your local .mp4 to capture & analyze exact screens!`
+            });
+          } catch {}
+        }
+
+        if (parsedChapters.length > 0) {
+          return res.json({
+            steps: normalizeSteps(parsedChapters),
+            title: effectiveTitle,
+            overview: '',
+            durationSeconds: ytMeta.durationSeconds,
+            source: 'chapters',
+            warning: `Gemini error (${videoErr.message}); extracted ${parsedChapters.length} chapters from description instead.`
+          });
+        }
+
+        return res.status(400).json({ error: `AI step extraction failed: ${videoErr.message}` });
+      }
+    }
+
+    // Method D: No Gemini API key - use parsed chapters if present
+    if (parsedChapters.length > 0) {
+      return res.json({
+        steps: normalizeSteps(parsedChapters),
+        title: effectiveTitle,
+        overview: '',
+        durationSeconds: ytMeta.durationSeconds,
+        source: 'chapters'
+      });
+    }
+
+    return res.status(400).json({
+      needsGeminiKey: !apiKey,
+      error: !apiKey
+        ? 'No Gemini API Key or YouTube timestamp chapters found. Paste your free Gemini API key to auto-extract steps from the video, OR pick your local .mp4 file below to auto-divide into screenshot sections.'
+        : 'Could not extract steps. Please provide a valid public YouTube URL or select your local .mp4 file.'
+    });
+  } catch (err) {
+    console.error('Extract steps error:', err);
+    return res.status(500).json({ error: 'Extraction error: ' + err.message });
+  }
 });
 
 app.post('/api/admin/sync-github', authenticateToken, async (req, res) => {
