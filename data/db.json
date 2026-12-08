@@ -52,5 +52,78 @@
     "Guides",
     "Projects"
   ],
-  "videos": []
+  "videos": [
+    {
+      "id": "vid-1796750838055",
+      "slug": "forgot-wifi-password-do-this-immediately-2803",
+      "title": "Forgot WiFi Password? Do This Immediately!",
+      "youtubeUrl": "https://youtu.be/JSXGk2QRVV8",
+      "youtubeId": "JSXGk2QRVV8",
+      "thumbnailUrl": "https://img.youtube.com/vi/JSXGk2QRVV8/maxresdefault.jpg",
+      "description": "A step-by-step guide to recovering your forgotten WiFi password using your computer's network settings.",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-08T17:27:18.055Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [
+        {
+          "id": "step-1796750824065-0-97",
+          "stepNumber": 1,
+          "timestamp": "00:00",
+          "timestampSeconds": 0,
+          "title": "Open Network Settings",
+          "description": "Click on the Start menu or search bar on your computer and open the Network & Internet settings.",
+          "screenshotUrl": ""
+        },
+        {
+          "id": "step-1796750824065-1-289",
+          "stepNumber": 2,
+          "timestamp": "00:30",
+          "timestampSeconds": 30,
+          "title": "Access Control Panel",
+          "description": "Navigate to the Network and Sharing Center via the legacy Control Panel or advanced network settings.",
+          "screenshotUrl": ""
+        },
+        {
+          "id": "step-1796750824065-2-152",
+          "stepNumber": 3,
+          "timestamp": "01:00",
+          "timestampSeconds": 60,
+          "title": "Select Wi-Fi Connection",
+          "description": "Click on your current active Wi-Fi network connection name next to 'Connections' to open its status window.",
+          "screenshotUrl": ""
+        },
+        {
+          "id": "step-1796750824065-3-399",
+          "stepNumber": 4,
+          "timestamp": "01:30",
+          "timestampSeconds": 90,
+          "title": "Open Wireless Properties",
+          "description": "In the Wi-Fi Status window, click on the 'Wireless Properties' button.",
+          "screenshotUrl": ""
+        },
+        {
+          "id": "step-1796750824065-4-663",
+          "stepNumber": 5,
+          "timestamp": "02:00",
+          "timestampSeconds": 120,
+          "title": "Navigate to Security Tab",
+          "description": "Switch to the 'Security' tab within the Wireless Properties window to view network security settings.",
+          "screenshotUrl": ""
+        },
+        {
+          "id": "step-1796750824065-5-714",
+          "stepNumber": 6,
+          "timestamp": "02:30",
+          "timestampSeconds": 150,
+          "title": "Reveal Password",
+          "description": "Check the box next to 'Show characters' to reveal your hidden Wi-Fi network security key.",
+          "screenshotUrl": ""
+        }
+      ],
+      "resources": []
+    }
+  ]
 }
