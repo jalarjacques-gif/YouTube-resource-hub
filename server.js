@@ -965,27 +965,42 @@ app.post('/api/admin/extract-steps', authenticateToken, async (req, res) => {
     const parsedChapters = parseChaptersFromText(effectiveDesc);
 
     const callGemini = async (parts) => {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const gRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.2
-          }
-        }),
-        signal: AbortSignal.timeout(45000)
-      });
-      const gJson = await gRes.json();
-      if (!gRes.ok) {
+      const models = ['gemini-3.5-flash-lite', 'gemini-3.0-flash', 'gemini-2.5-flash'];
+      let lastErr = null;
+
+      for (const model of models) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const gRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.2
+            }
+          }),
+          signal: AbortSignal.timeout(45000)
+        });
+        const gJson = await gRes.json();
+        if (gRes.ok) {
+          const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+          return JSON.parse(cleaned);
+        }
+
         const msg = gJson?.error?.message || `Gemini HTTP ${gRes.status}`;
-        throw new Error(msg);
+        lastErr = new Error(msg);
+        // Retry with fallback model only if this model ID is deprecated/unavailable
+        const isModelAvailabilityError =
+          gRes.status === 404 ||
+          /no longer available|not found|not supported|deprecated/i.test(msg);
+        if (!isModelAvailabilityError) {
+          throw lastErr;
+        }
       }
-      const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-      return JSON.parse(cleaned);
+
+      throw lastErr || new Error('No compatible Gemini model available');
     };
 
     // Method A: Gemini analyzing captured frames from local MP4 (if provided)
