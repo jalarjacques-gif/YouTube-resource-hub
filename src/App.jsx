@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import VideoCard from './components/VideoCard';
-import VideoModal from './components/VideoModal';
 import DownloadCountdownModal from './components/DownloadCountdownModal';
 import AffiliateSection from './components/AffiliateSection';
 import FaqSection from './components/FaqSection';
@@ -12,6 +11,7 @@ import Footer from './components/Footer';
 
 // Pages
 import AdminPage from './pages/AdminPage';
+import TutorialPage from './pages/TutorialPage';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
 import TermsPage from './pages/TermsPage';
 import AboutPage from './pages/AboutPage';
@@ -41,8 +41,25 @@ export default function App() {
 
   // Client-side Navigation helper
   const handleNavigate = (path) => {
+    setSelectedVideo(null);
     window.history.pushState({}, '', path);
     setCurrentPath(path);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectVideo = (video) => {
+    setSelectedVideo(video);
+    const url = new URL(window.location.href);
+    url.searchParams.set('v', video.slug || video.id);
+    window.history.pushState({ videoId: video.id }, '', url.toString());
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackFromTutorial = () => {
+    setSelectedVideo(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('v');
+    window.history.pushState({}, '', url.pathname + url.search);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -66,6 +83,17 @@ export default function App() {
   useEffect(() => {
     const handlePopState = () => {
       setCurrentPath(window.location.pathname);
+      const urlParams = new URLSearchParams(window.location.search);
+      const vParam = urlParams.get('v');
+      if (!vParam) {
+        setSelectedVideo(null);
+      } else {
+        setVideos((currVideos) => {
+          const found = currVideos.find((v) => v.id === vParam || v.slug === vParam);
+          setSelectedVideo(found || null);
+          return currVideos;
+        });
+      }
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -146,6 +174,34 @@ export default function App() {
   }
   if (currentPath === '/disclaimer') {
     return <DisclaimerPage settings={settings} monetization={monetization} onNavigate={handleNavigate} />;
+  }
+
+  // FULL-PAGE TUTORIAL VIEWER (renders as a full website page, not a popup modal)
+  if (selectedVideo) {
+    return (
+      <>
+        <TutorialPage
+          video={selectedVideo}
+          settings={settings}
+          monetization={monetization}
+          onNavigate={handleNavigate}
+          onBack={handleBackFromTutorial}
+          onStartDownload={handleStartDownload}
+        />
+
+        <DownloadCountdownModal
+          isOpen={countdownData.isOpen}
+          onClose={() => setCountdownData({ isOpen: false, resource: null, video: null })}
+          resource={countdownData.resource}
+          video={countdownData.video}
+          countdownSettings={monetization?.countdown}
+          donationSettings={monetization?.donations}
+          onDownloadTriggered={() => {
+            fetchData();
+          }}
+        />
+      </>
+    );
   }
 
   // MAIN PUBLIC VIEWER PORTAL (HOME)
@@ -235,7 +291,7 @@ export default function App() {
               <VideoCard
                 key={video.id}
                 video={video}
-                onSelect={(v) => setSelectedVideo(v)}
+                onSelect={handleSelectVideo}
                 isAdmin={false}
               />
             ))}
@@ -274,21 +330,6 @@ export default function App() {
         <FaqSection />
 
       </main>
-
-      {/* Video Modal (Viewer Experience for Watching & Accessing Downloads) */}
-      {selectedVideo && (
-        <VideoModal
-          video={selectedVideo}
-          monetization={monetization}
-          onClose={() => {
-            setSelectedVideo(null);
-            const url = new URL(window.location);
-            url.searchParams.delete('v');
-            window.history.replaceState({}, '', url);
-          }}
-          onStartDownload={handleStartDownload}
-        />
-      )}
 
       {/* Download Countdown & Interstitial Ad Modal */}
       <DownloadCountdownModal
