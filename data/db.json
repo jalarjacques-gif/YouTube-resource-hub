@@ -54,6 +54,87 @@
   ],
   "videos": [
     {
+      "id": "vid-1796752031787",
+      "slug": "turn-your-location-on-off-on-windows-10-11-9514",
+      "title": "Turn your location on/off on Windows 10/11",
+      "youtubeUrl": "https://youtu.be/Nbyzvgfv1as",
+      "youtubeId": "Nbyzvgfv1as",
+      "thumbnailUrl": "https://img.youtube.com/vi/Nbyzvgfv1as/maxresdefault.jpg",
+      "description": "This tutorial guides you through the process of accessing Windows settings to enable or disable your device's location services. Follow the simple step-by-step instructions to manage your privacy settings.",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-08T17:47:11.787Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [
+        {
+          "id": "step-1796751883769-0-577",
+          "stepNumber": 1,
+          "timestamp": "00:02",
+          "timestampSeconds": 2,
+          "title": "Open Windows Settings",
+          "description": "Press the Windows key + I on your keyboard to open the Windows Settings menu.",
+          "screenshotUrl": ""
+        },
+        {
+          "id": "step-1796751883769-1-431",
+          "stepNumber": 2,
+          "timestamp": "00:07",
+          "timestampSeconds": 7,
+          "title": "Navigate to Privacy Settings",
+          "description": "From the Windows Settings dashboard, click on the 'Privacy' icon (Location, camera, microphone).",
+          "screenshotUrl": ""
+        },
+        {
+          "id": "step-1796751883769-2-808",
+          "stepNumber": 3,
+          "timestamp": "00:17",
+          "timestampSeconds": 17,
+          "title": "Scroll Down the Privacy Menu",
+          "description": "In the left-hand sidebar of the Privacy menu, scroll down to find the 'App permissions' section.",
+          "screenshotUrl": ""
+        },
+        {
+          "id": "step-1796751883769-3-303",
+          "stepNumber": 4,
+          "timestamp": "00:30",
+          "timestampSeconds": 30,
+          "title": "Select Location Settings",
+          "description": "Under the 'App permissions' section in the left sidebar, click on 'Location'.",
+          "screenshotUrl": ""
+        },
+        {
+          "id": "step-1796751883769-4-1",
+          "stepNumber": 5,
+          "timestamp": "00:34",
+          "timestampSeconds": 34,
+          "title": "Access Location for this Device",
+          "description": "Locate the 'Allow access to location on this device' section at the top of the Location settings page.",
+          "screenshotUrl": ""
+        },
+        {
+          "id": "step-1796751883769-5-886",
+          "stepNumber": 6,
+          "timestamp": "00:44",
+          "timestampSeconds": 44,
+          "title": "Click Change",
+          "description": "Click the 'Change' button under 'Location for this device is off' to toggle the location settings.",
+          "screenshotUrl": ""
+        },
+        {
+          "id": "step-1796751883769-6-705",
+          "stepNumber": 7,
+          "timestamp": "00:55",
+          "timestampSeconds": 55,
+          "title": "Turn Location On/Off",
+          "description": "Tap the on/off toggle button in the pop-up menu to turn your device's location access either on or off.",
+          "screenshotUrl": ""
+        }
+      ],
+      "resources": []
+    },
+    {
       "id": "vid-1796750838055",
       "slug": "forgot-wifi-password-do-this-immediately-2803",
       "title": "Forgot WiFi Password? Do This Immediately!",
