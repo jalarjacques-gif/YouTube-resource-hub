@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796845918683",
+      "slug": "three-methods-to-remove-junk-files-from-your-windows-laptop-3030",
+      "title": "Three methods to remove Junk files from your Windows Laptop ",
+      "youtubeUrl": "https://youtu.be/Ee00Ip4OtXQ",
+      "youtubeId": "Ee00Ip4OtXQ",
+      "thumbnailUrl": "https://img.youtube.com/vi/Ee00Ip4OtXQ/maxresdefault.jpg",
+      "description": "This video shows you how to clean c drive windows 10/11 to improve your computer's performance. We'll cover essential steps using run command to help you free up space on your PC. This optimization will help your windows 10/11 system run smoother.\n\nWrite your questions or inquiries in the comment section.\nThanks for your support and subscribing.\nSee you later!.",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T19:51:58.683Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796845840727",
       "slug": "new-folder-disappeared-one-registry-edit-fixes-it-1116",
       "title": "New Folder Disappeared? One Registry Edit Fixes It",
