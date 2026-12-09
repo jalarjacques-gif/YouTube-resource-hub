@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796848665390",
+      "slug": "how-to-change-your-password-on-windows-10-11-quick-update-9455",
+      "title": "How to CHANGE your PASSWORD 🔑 on Windows 10/11 Quick update",
+      "youtubeUrl": "https://youtu.be/qp4-9LBHLiY",
+      "youtubeId": "qp4-9LBHLiY",
+      "thumbnailUrl": "https://img.youtube.com/vi/qp4-9LBHLiY/maxresdefault.jpg",
+      "description": "",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T20:37:45.390Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796848604322",
       "slug": "how-to-install-xender-on-windows-10-step-by-step-3201",
       "title": "How to Install Xender on Windows 10 (Step by Step)",
