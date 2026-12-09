@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796845606987",
+      "slug": "your-windows-timezone-is-probably-wrong-here-s-how-to-fix-it-5498",
+      "title": "Your Windows Timezone Is Probably Wrong | Here's How to Fix It",
+      "youtubeUrl": "https://youtu.be/3kARDtPFXM4",
+      "youtubeId": "3kARDtPFXM4",
+      "thumbnailUrl": "https://img.youtube.com/vi/3kARDtPFXM4/maxresdefault.jpg",
+      "description": "Learn how to change Windows timezone settings quickly. This guide shows you exactly how to adjust your computer clock correctly.\n\nIf you are struggling with an incorrect system time, this tutorial is designed for you. I walk through the steps to navigate the Control Panel, specifically focusing on the Clock and Region settings. This process helps ensure your computer accurately reflects your current location.\n\nBy following these steps, you will be able to change Windows timezone configurations in seconds. We cover the entire navigation path, including how to select your specific region from the provided list. This method is the standard way to adjust computer clock accuracy without needing third-party software.\nKnowing how to access Windows time settings is essential for keeping your system logs and calendar appointments aligned. Whether you are traveling or simply need to update your regional preferences, these steps provide a clear solution.\n\nSubscribe for weekly Windows optimization tips, and comment below if you have any questions about managing your system settings.",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T19:46:46.987Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796845464823",
       "slug": "the-only-command-you-need-to-track-windows-performance-7736",
       "title": "The Only Command You Need to Track Windows Performance",
