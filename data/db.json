@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796846101324",
+      "slug": "how-to-show-bluetooth-icon-in-notification-area-2191",
+      "title": "How To Show Bluetooth icon in Notification Area",
+      "youtubeUrl": "https://youtu.be/zJGbMv5agNA",
+      "youtubeId": "zJGbMv5agNA",
+      "thumbnailUrl": "https://img.youtube.com/vi/zJGbMv5agNA/maxresdefault.jpg",
+      "description": "Learn how to show Bluetooth icon in notification area settings. This guide helps you restore the missing icon to your taskbar.\n\nIf your computer is missing the quick access icon, this tutorial walks you through the necessary steps to enable it. By navigating to your system settings, you can quickly locate the Bluetooth configuration options to manage your connections more efficiently.\n\nFollowing this process ensures the Bluetooth icon appears in your system tray so you can manage devices without searching through menus. This is a straightforward fix for anyone who needs to quickly toggle their wireless peripherals or transfer files using Windows settings.\n\nSubscribe for weekly Windows optimization tips, and comment below if you have any questions about managing your system settings.",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T19:55:01.324Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796846012687",
       "slug": "quick-malware-scan-on-windows-step-by-step-tutorial-5725",
       "title": "Quick Malware Scan on Windows | Step by Step Tutorial",
