@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796848195503",
+      "slug": "fix-hp-touchpad-orange-light-in-seconds-not-working-anymore-2293",
+      "title": "Fix HP Touchpad Orange Light in Seconds | Not Working Anymore",
+      "youtubeUrl": "https://youtu.be/SYdcNauuceA",
+      "youtubeId": "SYdcNauuceA",
+      "thumbnailUrl": "https://img.youtube.com/vi/SYdcNauuceA/maxresdefault.jpg",
+      "description": "",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T20:29:55.503Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796848120756",
       "slug": "how-to-disable-office-updates-windows-2072",
       "title": "How to Disable Office Updates (Windows)",
