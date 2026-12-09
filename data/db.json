@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796848245365",
+      "slug": "how-to-update-google-chrome-on-pc-laptop-the-easy-way-quick-tutorial-1971",
+      "title": "How to Update Google Chrome on PC/Laptop the EASY WAY (Quick Tutorial)",
+      "youtubeUrl": "https://youtu.be/YG42mqqyrqw",
+      "youtubeId": "YG42mqqyrqw",
+      "thumbnailUrl": "https://img.youtube.com/vi/YG42mqqyrqw/maxresdefault.jpg",
+      "description": "",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T20:30:45.365Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796848195503",
       "slug": "fix-hp-touchpad-orange-light-in-seconds-not-working-anymore-2293",
       "title": "Fix HP Touchpad Orange Light in Seconds | Not Working Anymore",
