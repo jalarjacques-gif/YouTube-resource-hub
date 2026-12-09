@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796848744352",
+      "slug": "how-to-disable-windows-update-on-windows-10-quick-tutorial-4069",
+      "title": "How To Disable WINDOWS UPDATE On Windows 10 (Quick Tutorial)",
+      "youtubeUrl": "https://youtu.be/ofa6nW4moNY",
+      "youtubeId": "ofa6nW4moNY",
+      "thumbnailUrl": "https://img.youtube.com/vi/ofa6nW4moNY/maxresdefault.jpg",
+      "description": "Learn how to disable Windows Update on Windows 10 with this quick and easy tutorial. If you're looking for a way to stop Windows 10 from automatically updating, this video is for you. We'll show you step-by-step how to disable Windows Update, giving you full control over when and if your operating system updates. This can be particularly useful if you're experiencing issues with updates or if you're on a metered internet connection. By following the simple steps outlined in this tutorial, you'll be able to disable Windows Update and take charge of your Windows 10 experience. Whether you're a beginner or an advanced user, this tutorial is designed to be straightforward and easy to follow, so you can quickly and easily disable Windows Update on your Windows 10 device.",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T20:39:04.352Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796848665390",
       "slug": "how-to-change-your-password-on-windows-10-11-quick-update-9455",
       "title": "How to CHANGE your PASSWORD 🔑 on Windows 10/11 Quick update",
