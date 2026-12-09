@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796848409664",
+      "slug": "how-to-use-cmd-command-prompt-to-show-wifi-password-windows-10-11-fully-explained-3047",
+      "title": "How to use CMD (Command Prompt) to Show WiFi PASSWORD 🔑 (Windows 10/11) Fully Explained",
+      "youtubeUrl": "https://youtu.be/TFANY0yJ4oo",
+      "youtubeId": "TFANY0yJ4oo",
+      "thumbnailUrl": "https://img.youtube.com/vi/TFANY0yJ4oo/maxresdefault.jpg",
+      "description": "Welcome back to my channel.\nToday we are learning How to use CMD to show Wi-Fi passwords.\nThese are the steps to follow \nStep 1: Press start button and type CMD. Run as Admin\nStep 2: netsh wlan show profile\nStep 3: netsh wlan show profile name= \"Wi-Fi name\" key=clear\nStep 4: Scroll till you see ‘Key content’ under security settings.",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T20:33:29.664Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796848245365",
       "slug": "how-to-update-google-chrome-on-pc-laptop-the-easy-way-quick-tutorial-1971",
       "title": "How to Update Google Chrome on PC/Laptop the EASY WAY (Quick Tutorial)",
