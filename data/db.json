@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796845840727",
+      "slug": "new-folder-disappeared-one-registry-edit-fixes-it-1116",
+      "title": "New Folder Disappeared? One Registry Edit Fixes It",
+      "youtubeUrl": "https://youtu.be/x5nHRVlq4PI",
+      "youtubeId": "x5nHRVlq4PI",
+      "thumbnailUrl": "https://img.youtube.com/vi/x5nHRVlq4PI/maxresdefault.jpg",
+      "description": "This video shows you how to fix the missing \"New Folder\" option in your Windows upon right click using Registry editor. \nWatch the video and follow the procedure until the end.\nThe below is the Key process in the video, copy the value of the key we create in this video and paste it in the value option and the \"New Folder\" option is expected to be restored immediately.\nIn case it doesn't show, you can restart your computer.",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T19:50:40.727Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796845738586",
       "slug": "how-to-change-windows-refresh-rate-quick-tour-7275",
       "title": "How to Change Windows Refresh Rate (Quick Tour)",
