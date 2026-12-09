@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796848482213",
+      "slug": "how-to-turn-off-real-time-protection-on-windows-10-quick-fix-5576",
+      "title": "How To TURN OFF Real Time Protection on Windows 10 (Quick Fix)",
+      "youtubeUrl": "https://youtu.be/nhiN1dip0OI",
+      "youtubeId": "nhiN1dip0OI",
+      "thumbnailUrl": "https://img.youtube.com/vi/nhiN1dip0OI/maxresdefault.jpg",
+      "description": "Learn how to quickly turn off Real Time Protection on Windows 10 with this easy-to-follow tutorial. Real Time Protection is a feature in Windows Defender that scans your computer for malware and other threats in real-time, but sometimes you may need to disable it to install certain software or perform specific tasks. In this video, we'll show you a step-by-step guide on how to turn off Real Time Protection on Windows 10. This quick fix will help you disable the feature temporarily, allowing you to complete your tasks without any interruptions. Follow along with our simple instructions and get back to using your computer without any restrictions. By disabling Real Time Protection, you can install software that may be flagged as malicious, or perform tasks that require real-time scanning to be turned off. Remember to turn Real Time Protection back on once you've completed your tasks to keep your computer safe from malware and other threats.",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T20:34:42.213Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796848409664",
       "slug": "how-to-use-cmd-command-prompt-to-show-wifi-password-windows-10-11-fully-explained-3047",
       "title": "How to use CMD (Command Prompt) to Show WiFi PASSWORD 🔑 (Windows 10/11) Fully Explained",
