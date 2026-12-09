@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796845738586",
+      "slug": "how-to-change-windows-refresh-rate-quick-tour-7275",
+      "title": "How to Change Windows Refresh Rate (Quick Tour)",
+      "youtubeUrl": "https://youtu.be/byFc3lHQq88",
+      "youtubeId": "byFc3lHQq88",
+      "thumbnailUrl": "https://img.youtube.com/vi/byFc3lHQq88/maxresdefault.jpg",
+      "description": "This video shows you how to change your Windows refresh rate, covering essential steps for how to refresh laptop displays. We'll explore various windows tips to improve your computer's performance, including using a refresh shortcut key.\nThis windows 10 tutorial will help your system run smoother. Write your questions or inquiries in the comment section. Thanks for your support and subscribing. See you later!.",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T19:48:58.586Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796845606987",
       "slug": "your-windows-timezone-is-probably-wrong-here-s-how-to-fix-it-5498",
       "title": "Your Windows Timezone Is Probably Wrong | Here's How to Fix It",
