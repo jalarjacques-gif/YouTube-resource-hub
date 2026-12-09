@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796847707798",
+      "slug": "change-windows-to-dark-mode-in-one-minute-3596",
+      "title": "Change Windows to Dark Mode in One Minute",
+      "youtubeUrl": "https://youtu.be/E3Yk2LFTlXw",
+      "youtubeId": "E3Yk2LFTlXw",
+      "thumbnailUrl": "https://img.youtube.com/vi/E3Yk2LFTlXw/maxresdefault.jpg",
+      "description": "",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T20:21:47.798Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796847643347",
       "slug": "enable-dark-theme-is-ms-word-now-fully-explained-8869",
       "title": "Enable Dark theme is Ms Word Now!!! (Fully Explained)",
