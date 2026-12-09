@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796848604322",
+      "slug": "how-to-install-xender-on-windows-10-step-by-step-3201",
+      "title": "How to Install Xender on Windows 10 (Step by Step)",
+      "youtubeUrl": "https://youtu.be/zxFFVWYOskw",
+      "youtubeId": "zxFFVWYOskw",
+      "thumbnailUrl": "https://img.youtube.com/vi/zxFFVWYOskw/maxresdefault.jpg",
+      "description": "",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T20:36:44.322Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796848554368",
       "slug": "how-to-hide-unhide-apps-from-home-screen-on-iphone-8-plus-quick-tutorial-3541",
       "title": "How to Hide/Unhide Apps from Home Screen on iPhone 8 Plus (Quick Tutorial)",
