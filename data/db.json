@@ -54,6 +54,23 @@
   ],
   "videos": [
     {
+      "id": "vid-1796845464823",
+      "slug": "the-only-command-you-need-to-track-windows-performance-7736",
+      "title": "The Only Command You Need to Track Windows Performance",
+      "youtubeUrl": "https://youtu.be/30UyiYRI0Vk",
+      "youtubeId": "30UyiYRI0Vk",
+      "thumbnailUrl": "https://img.youtube.com/vi/30UyiYRI0Vk/maxresdefault.jpg",
+      "description": "Monitor computer system performance instantly using a simple Command Prompt trick. See exactly how to view active processes and memory usage without extra software.\n\nThis tutorial guides you through the process of using the tasklist command to check your PC health. By typing one specific command, you can pull up a detailed list of running processes, including PIDs and memory usage stats, which is helpful if you need to troubleshoot slow speeds or identify resource-heavy applications.\n\nWe focus on using the Windows Command Prompt to gather this data efficiently. Following these steps allows you to perform a quick system performance check on Windows 10 or 11 whenever you need to see what is happening under the hood. This method provides a clear view of your background tasks without needing to install third-party tools.\n\nSubscribe for weekly Windows optimization tips, and comment below if you have any questions about managing your system settings.",
+      "category": "All",
+      "tags": [],
+      "publishedAt": "2026-12-09T19:44:24.823Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": []
+    },
+    {
       "id": "vid-1796752031787",
       "slug": "turn-your-location-on-off-on-windows-10-11-9514",
       "title": "Turn your location on/off on Windows 10/11",
