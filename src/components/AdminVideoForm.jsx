@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Upload, Plus, Trash2, Link as LinkIcon, FileText, Check, AlertCircle,
   Sparkles, ExternalLink, Camera, Wand2, Film, Image as ImageIcon,
-  ArrowUp, ArrowDown, Key, Loader2, RefreshCw
+  ArrowUp, ArrowDown, Key, Loader2, RefreshCw, Gift, Package
 } from 'lucide-react';
 import { extractYouTubeId, getYouTubeThumbnail } from '../utils/youtube';
 import {
@@ -16,14 +16,22 @@ import ResourceBadge from './ResourceBadge';
 
 export default function AdminVideoForm({ initialData, categories, onSave, onCancel, token }) {
   const [formData, setFormData] = useState({
+    postType: 'video', // 'video' | 'giveaway' | 'material'
     title: '',
     youtubeUrl: '',
-    category: categories?.[0] || 'Web Development',
+    category: categories?.[0] || 'Tutorials',
     tags: '',
     description: '',
     thumbnailUrl: '',
     isPublished: true,
     featured: false,
+    giveawayConfig: {
+      licenseKey: '',
+      expiresAt: '',
+      licenseTerms: '1-Year Free License (Official Giveaway)',
+      platform: 'Windows',
+      officialUrl: ''
+    },
     resources: [],
     steps: []
   });
@@ -62,7 +70,16 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
   useEffect(() => {
     if (initialData) {
       setFormData({
+        postType: 'video',
         ...initialData,
+        giveawayConfig: {
+          licenseKey: '',
+          expiresAt: '',
+          licenseTerms: '1-Year Free License (Official Giveaway)',
+          platform: 'Windows',
+          officialUrl: '',
+          ...(initialData.giveawayConfig || {})
+        },
         tags: Array.isArray(initialData.tags) ? initialData.tags.join(', ') : (initialData.tags || ''),
         resources: initialData.resources || [],
         steps: initialData.steps || []
@@ -546,7 +563,8 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.title || !formData.youtubeUrl) return;
+    if (!formData.title) return;
+    if (formData.postType === 'video' && !formData.youtubeUrl) return;
 
     onSave({
       ...formData,
@@ -556,30 +574,159 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      
+
+      {/* Post Type Selector */}
+      <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5">
+        <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+          What Are You Publishing?
+        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {[
+            { id: 'video', label: 'Video Tutorial', desc: 'YouTube video + visual steps + files', Icon: Film, color: 'rose' },
+            { id: 'giveaway', label: 'Software Giveaway', desc: 'Free license key / promo deal + download', Icon: Gift, color: 'emerald' },
+            { id: 'material', label: 'Download Material', desc: 'Standalone APK, EXE, ZIP, PDF or link', Icon: Package, color: 'sky' }
+          ].map(({ id, label, desc, Icon, color }) => {
+            const active = formData.postType === id;
+            const activeClasses = color === 'emerald'
+              ? 'bg-emerald-500/15 border-emerald-500/60 text-white'
+              : color === 'sky'
+              ? 'bg-sky-500/15 border-sky-500/60 text-white'
+              : 'bg-rose-500/15 border-rose-500/60 text-white';
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setFormData((prev) => ({ ...prev, postType: id }))}
+                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                  active ? activeClasses : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                }`}
+              >
+                <div className="flex items-center gap-2 text-xs font-bold">
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{label}</span>
+                </div>
+                <p className="text-[11px] opacity-80 mt-1">{desc}</p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Giveaway Config Panel (Only shown when Software Giveaway is selected) */}
+      {formData.postType === 'giveaway' && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-emerald-950/20 border border-emerald-800/50 space-y-4">
+          <h4 className="text-sm font-bold text-emerald-300 flex items-center gap-2">
+            <Gift className="w-4 h-4" />
+            <span>Software Giveaway &amp; License Details</span>
+          </h4>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
+                License Key / Promo Code (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. AOMEI-FREE-2026-XXXX"
+                value={formData.giveawayConfig?.licenseKey || ''}
+                onChange={(e) => setFormData((prev) => ({
+                  ...prev,
+                  giveawayConfig: { ...(prev.giveawayConfig || {}), licenseKey: e.target.value }
+                }))}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs font-mono text-emerald-300 placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
+                Expiry Date (Optional)
+              </label>
+              <input
+                type="date"
+                value={formData.giveawayConfig?.expiresAt || ''}
+                onChange={(e) => setFormData((prev) => ({
+                  ...prev,
+                  giveawayConfig: { ...(prev.giveawayConfig || {}), expiresAt: e.target.value }
+                }))}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
+                License Terms
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. 1-Year Free License, No Free Upgrades"
+                value={formData.giveawayConfig?.licenseTerms || ''}
+                onChange={(e) => setFormData((prev) => ({
+                  ...prev,
+                  giveawayConfig: { ...(prev.giveawayConfig || {}), licenseTerms: e.target.value }
+                }))}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
+                Platform / OS
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Windows 10/11, Android, macOS"
+                value={formData.giveawayConfig?.platform || ''}
+                onChange={(e) => setFormData((prev) => ({
+                  ...prev,
+                  giveawayConfig: { ...(prev.giveawayConfig || {}), platform: e.target.value }
+                }))}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
+                Official Giveaway / Promo Registration URL (Optional)
+              </label>
+              <input
+                type="url"
+                placeholder="https://vendor.com/giveaway-promo"
+                value={formData.giveawayConfig?.officialUrl || ''}
+                onChange={(e) => setFormData((prev) => ({
+                  ...prev,
+                  giveawayConfig: { ...(prev.giveawayConfig || {}), officialUrl: e.target.value }
+                }))}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* YouTube URL & Thumbnail */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="md:col-span-2 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-              YouTube Video URL <span className="text-rose-500">*</span>
+              YouTube Video URL {formData.postType === 'video' ? <span className="text-rose-500">*</span> : <span className="text-slate-500">(Optional)</span>}
             </label>
             <input
               type="text"
-              required
+              required={formData.postType === 'video'}
               placeholder="e.g. https://www.youtube.com/watch?v=dQw4w9WgXcQ"
               value={formData.youtubeUrl}
               onChange={(e) => handleYoutubeUrlChange(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
             />
             <p className="text-[11px] text-slate-500 mt-1">
-              Paste standard watch link, youtu.be short link, or Shorts URL.
+              {formData.postType === 'video'
+                ? 'Paste standard watch link, youtu.be short link, or Shorts URL.'
+                : 'Optional: Attach a YouTube walkthrough video if you have one, or leave blank.'}
             </p>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-              Video Title <span className="text-rose-500">*</span>
+              {formData.postType === 'giveaway' ? 'Software / Giveaway Title' : formData.postType === 'material' ? 'Material / Download Title' : 'Video Title'} <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
@@ -974,12 +1121,12 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
             {/* File Upload Button */}
             <label className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 cursor-pointer transition-colors ${uploading ? 'opacity-50 pointer-events-none' : ''}`}>
               <Upload className="w-3.5 h-3.5 text-amber-400" />
-              <span>{uploading ? 'Uploading...' : 'Upload File (PDF/ZIP)'}</span>
+              <span>{uploading ? 'Uploading...' : 'Upload File (ZIP/APK/EXE/PDF)'}</span>
               <input
                 type="file"
                 className="hidden"
                 onChange={handleFileUpload}
-                accept=".pdf,.zip,.rar,.7z,.tar,.gz,.js,.py,.txt,.doc,.docx"
+                accept=".pdf,.zip,.rar,.7z,.tar,.gz,.apk,.exe,.msi,.dmg,.js,.py,.txt,.doc,.docx"
               />
             </label>
 
@@ -1119,8 +1266,10 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
                 >
                   <option value="LINK">LINK (Web / Cloud)</option>
-                  <option value="PDF">PDF Document</option>
+                  <option value="APK">APK (Android App)</option>
+                  <option value="EXE">EXE (Windows Installer)</option>
                   <option value="ZIP">ZIP Archive</option>
+                  <option value="PDF">PDF Document</option>
                   <option value="CODE">CODE Repository</option>
                   <option value="DOC">Document / Notes</option>
                 </select>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft, ExternalLink, Share2, Check, Download, Maximize2, Minimize2,
-  Camera, Play, ArrowDown, ZoomIn, X
+  Camera, Play, ArrowDown, ZoomIn, X, Gift, Copy, Calendar, Monitor
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
@@ -20,6 +20,7 @@ export default function TutorialPage({
   onStartDownload
 }) {
   const [copied, setCopied] = useState(false);
+  const [keyCopied, setKeyCopied] = useState(false);
   const [startAtSeconds, setStartAtSeconds] = useState(0);
   const [autoplayVideo, setAutoplayVideo] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -29,15 +30,22 @@ export default function TutorialPage({
   const playerWrapperRef = useRef(null);
 
   const hasSteps = Array.isArray(video?.steps) && video.steps.length > 0;
+  const isGiveaway = video?.postType === 'giveaway';
+  const expiresAt = video?.giveawayConfig?.expiresAt;
+  const isExpired = isGiveaway && expiresAt ? (new Date(expiresAt + 'T23:59:59') < new Date()) : false;
 
-  // Scroll page to top and reset video state when tutorial changes
+  // Scroll page to top, update page title for SEO, and reset video state
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setStartAtSeconds(0);
     setAutoplayVideo(false);
     setIsFullscreen(false);
     setZoomedStep(null);
-  }, [video?.id]);
+    setKeyCopied(false);
+    if (video?.title) {
+      document.title = `${video.title} | ${settings?.siteTitle || 'jacquestech'}`;
+    }
+  }, [video?.id, video?.title, settings?.siteTitle]);
 
   // Sync fullscreen state when exited via browser Escape key
   useEffect(() => {
@@ -121,6 +129,16 @@ export default function TutorialPage({
             <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20">
               {video.category || 'Tutorial'}
             </span>
+            {isGiveaway && (
+              <span className={`text-xs font-bold px-2.5 py-1 rounded-md border inline-flex items-center gap-1 ${
+                isExpired
+                  ? 'bg-slate-800 text-slate-400 border-slate-700'
+                  : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+              }`}>
+                <Gift className="w-3 h-3" />
+                <span>{isExpired ? 'Giveaway Expired' : 'Active Giveaway'}</span>
+              </span>
+            )}
             {hasSteps && (
               <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-sky-500/10 text-sky-400 border border-sky-500/20 inline-flex items-center gap-1">
                 <Camera className="w-3 h-3" />
@@ -184,6 +202,87 @@ export default function TutorialPage({
             )}
           </div>
         </section>
+
+        {/* Giveaway License & Activation Card */}
+        {isGiveaway && video.giveawayConfig && (
+          <section className="bg-gradient-to-br from-emerald-950/35 via-slate-900 to-slate-900 border border-emerald-700/40 rounded-2xl sm:rounded-3xl p-5 sm:p-7 shadow-xl space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                  <Gift className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-white">Software Giveaway &amp; Activation Details</h2>
+                  <p className="text-xs text-slate-400">
+                    Official promotional offer — use the details below before the giveaway expires.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                {video.giveawayConfig.platform && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
+                    <Monitor className="w-3.5 h-3.5 text-sky-400" />
+                    <span>{video.giveawayConfig.platform}</span>
+                  </span>
+                )}
+                {expiresAt && (
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono ${
+                    isExpired
+                      ? 'bg-slate-900 border-slate-700 text-slate-400'
+                      : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                  }`}>
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>{isExpired ? `Ended ${expiresAt}` : `Valid until ${expiresAt}`}</span>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {video.giveawayConfig.licenseTerms && (
+              <div className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-4 py-2.5 font-medium">
+                <strong>Terms:</strong> {video.giveawayConfig.licenseTerms}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              {video.giveawayConfig.licenseKey && (
+                <div className="flex-1 min-w-[240px] flex items-center justify-between gap-3 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5">
+                  <div className="min-w-0">
+                    <span className="block text-[10px] uppercase tracking-wider text-slate-500 font-bold">License Key / Promo Code</span>
+                    <code className="text-sm font-mono font-bold text-emerald-400 break-all">
+                      {video.giveawayConfig.licenseKey}
+                    </code>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(video.giveawayConfig.licenseKey);
+                      setKeyCopied(true);
+                      setTimeout(() => setKeyCopied(false), 2000);
+                    }}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    {keyCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{keyCopied ? 'Copied!' : 'Copy Key'}</span>
+                  </button>
+                </div>
+              )}
+
+              {video.giveawayConfig.officialUrl && (
+                <a
+                  href={video.giveawayConfig.officialUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-950/50 transition-colors"
+                >
+                  <span>Visit Official Giveaway Page</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Step-by-Step Visual Guide Section */}
         {hasSteps && (
@@ -394,7 +493,8 @@ export default function TutorialPage({
           )}
         </section>
 
-        {/* Full Tutorial Video Section at the Bottom (Narrower Compact Display + Bottom-Right Fullscreen Icon) */}
+        {/* Full Tutorial Video Section at the Bottom (Only shown when a YouTube video is attached) */}
+        {video.youtubeId && (
         <section ref={videoSectionRef} className="pt-4 pb-6 border-t border-slate-800/90">
           <div className="text-center mb-5">
             <h2 className="text-base sm:text-lg font-bold text-white flex items-center justify-center gap-2">
@@ -466,6 +566,7 @@ export default function TutorialPage({
             </div>
           </div>
         </section>
+        )}
       </main>
 
       {/* Step Screenshot Zoom Lightbox */}

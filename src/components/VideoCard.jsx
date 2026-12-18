@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, Download, Share2, Eye, Calendar, Check, Edit2, Camera } from 'lucide-react';
+import { Play, Download, Share2, Eye, Calendar, Check, Edit2, Camera, Gift, Package } from 'lucide-react';
 import ResourceBadge from './ResourceBadge';
 
 export default function VideoCard({ video, onSelect, onEdit, isAdmin }) {
@@ -19,6 +19,11 @@ export default function VideoCard({ video, onSelect, onEdit, isAdmin }) {
 
   const resourcesCount = video.resources?.length || 0;
   const stepsCount = video.steps?.length || 0;
+  const postType = video.postType || 'video';
+  const isGiveaway = postType === 'giveaway';
+  const isMaterial = postType === 'material';
+  const expiresAt = video.giveawayConfig?.expiresAt;
+  const isExpired = isGiveaway && expiresAt ? (new Date(expiresAt + 'T23:59:59') < new Date()) : false;
 
   return (
     <div
@@ -34,6 +39,18 @@ export default function VideoCard({ video, onSelect, onEdit, isAdmin }) {
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             loading="lazy"
           />
+        ) : isGiveaway ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-emerald-950 via-slate-950 to-slate-900 text-emerald-400">
+            <Gift className="w-12 h-12 mb-1.5 opacity-80" />
+            <span className="text-[11px] font-bold uppercase tracking-wider opacity-80">
+              {video.giveawayConfig?.licenseTerms || 'Software Giveaway'}
+            </span>
+          </div>
+        ) : isMaterial ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-sky-950 via-slate-950 to-slate-900 text-sky-400">
+            <Package className="w-12 h-12 mb-1.5 opacity-80" />
+            <span className="text-[11px] font-bold uppercase tracking-wider opacity-80">Downloadable Material</span>
+          </div>
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-slate-950 text-slate-700">
             <Play className="w-12 h-12" />
@@ -57,6 +74,20 @@ export default function VideoCard({ video, onSelect, onEdit, isAdmin }) {
           </span>
 
           <div className="flex items-center gap-1.5">
+            {isGiveaway && (
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
+                isExpired
+                  ? 'bg-slate-800 text-slate-400 border border-slate-700'
+                  : 'bg-emerald-500/90 text-slate-950'
+              }`}>
+                {isExpired ? 'Expired' : 'Active Giveaway'}
+              </span>
+            )}
+            {isMaterial && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500/90 text-slate-950 uppercase tracking-wider">
+                Material
+              </span>
+            )}
             {video.featured && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/90 text-slate-950 uppercase tracking-wider">
                 Featured

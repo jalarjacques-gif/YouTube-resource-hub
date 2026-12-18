@@ -407,6 +407,8 @@ app.post('/api/upload', authenticateToken, upload.single('file'), (req, res) => 
   const ext = path.extname(req.file.originalname).toUpperCase().replace('.', '') || 'FILE';
   let inferredType = 'FILE';
   if (ext === 'PDF') inferredType = 'PDF';
+  else if (ext === 'APK') inferredType = 'APK';
+  else if (['EXE', 'MSI'].includes(ext)) inferredType = 'EXE';
   else if (['ZIP', 'RAR', '7Z', 'TAR', 'GZ'].includes(ext)) inferredType = 'ZIP';
   else if (['JS', 'PY', 'TS', 'HTML', 'CSS', 'JSON', 'CPP', 'JAVA', 'CS'].includes(ext)) inferredType = 'CODE';
   else if (['DOC', 'DOCX', 'XLS', 'XLSX', 'PPT', 'PPTX'].includes(ext)) inferredType = 'DOC';
@@ -446,12 +448,19 @@ app.get('/api/videos', (req, res) => {
     list = list.filter(v => v.isPublished !== false);
   }
 
-  const { category, search, slug } = req.query;
+  const { category, search, slug, postType } = req.query;
+
+  // Always sort newest published first
+  list = [...list].sort((a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0));
 
   if (slug) {
     const found = list.find(v => v.slug === slug || v.id === slug);
     if (!found) return res.status(404).json({ error: 'Video not found' });
     return res.json(found);
+  }
+
+  if (postType && postType !== 'all') {
+    list = list.filter(v => (v.postType || 'video') === postType);
   }
 
   if (category && category !== 'All') {
@@ -622,37 +631,53 @@ function applyRuntimeTokens(req, db) {
   }
 }
 
-// Videos: Create
+// Videos: Create (supports Video Tutorials, Software Giveaways, and Standalone Materials)
 app.post('/api/videos', authenticateToken, async (req, res) => {
-  const { title, youtubeUrl, description, category, tags, thumbnailUrl, resources, steps, isPublished, featured } = req.body;
-  if (!title || !youtubeUrl) {
-    return res.status(400).json({ error: 'Title and YouTube URL are required' });
+  const {
+    title, youtubeUrl, description, category, tags, thumbnailUrl,
+    resources, steps, isPublished, featured, postType, giveawayConfig
+  } = req.body;
+  const resolvedType = ['video', 'giveaway', 'material'].includes(postType) ? postType : 'video';
+
+  if (!title) {
+    return res.status(400).json({ error: 'Title is required' });
+  }
+  if (resolvedType === 'video' && !youtubeUrl) {
+    return res.status(400).json({ error: 'YouTube URL is required for Video Tutorials' });
   }
 
   const db = readDB();
   applyRuntimeTokens(req, db);
-  const ytId = extractYouTubeId(youtubeUrl);
+  const ytId = youtubeUrl ? extractYouTubeId(youtubeUrl) : null;
   const fallbackThumb = ytId ? `https://img.youtube.com/vi/${ytId}/maxresdefault.jpg` : '';
 
   const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)+/g, '') || `video-${Date.now()}`;
+    .replace(/(^-|-$)+/g, '') || `post-${Date.now()}`;
 
   const newVideo = {
     id: `vid-${Date.now()}`,
     slug: `${slug}-${Math.floor(1000 + Math.random() * 9000)}`,
+    postType: resolvedType,
     title,
-    youtubeUrl,
+    youtubeUrl: youtubeUrl || '',
     youtubeId: ytId,
     thumbnailUrl: thumbnailUrl || fallbackThumb,
     description: description || '',
-    category: category || 'Web Development',
+    category: category || (resolvedType === 'giveaway' ? 'Giveaways' : resolvedType === 'material' ? 'Materials' : 'Tutorials'),
     tags: Array.isArray(tags) ? tags : (typeof tags === 'string' ? tags.split(',').map(t => t.trim()).filter(Boolean) : []),
     publishedAt: new Date().toISOString(),
     isPublished: isPublished !== false,
     featured: !!featured,
     views: 0,
+    giveawayConfig: resolvedType === 'giveaway' ? {
+      licenseKey: giveawayConfig?.licenseKey || '',
+      expiresAt: giveawayConfig?.expiresAt || '',
+      licenseTerms: giveawayConfig?.licenseTerms || 'Limited-Time Official Giveaway',
+      platform: giveawayConfig?.platform || 'Windows',
+      officialUrl: giveawayConfig?.officialUrl || ''
+    } : undefined,
     steps: normalizeSteps(steps),
     resources: (resources || []).map(r => ({
       id: r.id || `res-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -679,12 +704,14 @@ app.put('/api/videos/:id', authenticateToken, async (req, res) => {
   const index = (db.videos || []).findIndex(v => v.id === req.params.id);
 
   if (index === -1) {
-    // Upsert video if missing from current memory
-    const ytId = extractYouTubeId(req.body.youtubeUrl);
+    // Upsert post if missing from current memory
+    const resolvedType = ['video', 'giveaway', 'material'].includes(req.body.postType) ? req.body.postType : 'video';
+    const ytId = req.body.youtubeUrl ? extractYouTubeId(req.body.youtubeUrl) : null;
     const newVideo = {
       id: req.params.id,
-      slug: `video-${Date.now()}`,
-      title: req.body.title || 'Untitled Tutorial',
+      slug: `post-${Date.now()}`,
+      postType: resolvedType,
+      title: req.body.title || 'Untitled Post',
       youtubeUrl: req.body.youtubeUrl || '',
       youtubeId: ytId,
       thumbnailUrl: req.body.thumbnailUrl || (ytId ? `https://img.youtube.com/vi/${ytId}/maxresdefault.jpg` : ''),
@@ -695,6 +722,7 @@ app.put('/api/videos/:id', authenticateToken, async (req, res) => {
       isPublished: req.body.isPublished !== false,
       featured: !!req.body.featured,
       views: 0,
+      giveawayConfig: resolvedType === 'giveaway' ? (req.body.giveawayConfig || {}) : undefined,
       steps: normalizeSteps(req.body.steps),
       resources: (req.body.resources || []).map(r => ({
         id: r.id || `res-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -713,15 +741,23 @@ app.put('/api/videos/:id', authenticateToken, async (req, res) => {
   }
 
   const existing = db.videos[index];
-  const { title, youtubeUrl, description, category, tags, thumbnailUrl, resources, steps, isPublished, featured } = req.body;
+  const {
+    title, youtubeUrl, description, category, tags, thumbnailUrl,
+    resources, steps, isPublished, featured, postType, giveawayConfig
+  } = req.body;
 
   let ytId = existing.youtubeId;
-  if (youtubeUrl && youtubeUrl !== existing.youtubeUrl) {
-    ytId = extractYouTubeId(youtubeUrl) || ytId;
+  if (youtubeUrl !== undefined) {
+    ytId = youtubeUrl ? (extractYouTubeId(youtubeUrl) || null) : null;
   }
+
+  const resolvedType = postType !== undefined
+    ? (['video', 'giveaway', 'material'].includes(postType) ? postType : 'video')
+    : (existing.postType || 'video');
 
   db.videos[index] = {
     ...existing,
+    postType: resolvedType,
     title: title !== undefined ? title : existing.title,
     youtubeUrl: youtubeUrl !== undefined ? youtubeUrl : existing.youtubeUrl,
     youtubeId: ytId,
@@ -731,6 +767,9 @@ app.put('/api/videos/:id', authenticateToken, async (req, res) => {
     tags: tags !== undefined ? (Array.isArray(tags) ? tags : tags.split(',').map(t => t.trim()).filter(Boolean)) : existing.tags,
     isPublished: isPublished !== undefined ? isPublished : existing.isPublished,
     featured: featured !== undefined ? featured : existing.featured,
+    giveawayConfig: resolvedType === 'giveaway'
+      ? { ...(existing.giveawayConfig || {}), ...(giveawayConfig || {}) }
+      : existing.giveawayConfig,
     steps: steps !== undefined ? normalizeSteps(steps) : (existing.steps || []),
     resources: resources !== undefined ? resources.map(r => ({
       id: r.id || `res-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -1282,6 +1321,59 @@ app.post('/api/admin/import-db', authenticateToken, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: 'Failed to import: ' + err.message });
   }
+});
+
+// 11. SEO Endpoints: robots.txt, sitemap.xml, rss.xml
+app.get('/robots.txt', (req, res) => {
+  const host = req.get('host') || 'you-tube-resource-hub.vercel.app';
+  const proto = req.headers['x-forwarded-proto'] || 'https';
+  res.type('text/plain');
+  res.send(`User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${proto}://${host}/sitemap.xml\n`);
+});
+
+app.get('/sitemap.xml', (req, res) => {
+  const db = readDB();
+  const host = req.get('host') || 'you-tube-resource-hub.vercel.app';
+  const proto = req.headers['x-forwarded-proto'] || 'https';
+  const baseUrl = `${proto}://${host}`;
+  const staticRoutes = ['/', '/recent', '/tutorials', '/giveaways', '/materials', '/about', '/contact', '/privacy-policy', '/terms-of-service', '/disclaimer'];
+  const published = (db.videos || []).filter(v => v.isPublished !== false);
+
+  const escapeXml = (str) => String(str || '').replace(/[<>&'"]/g, (c) => ({
+    '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'
+  }[c]));
+
+  const urls = [
+    ...staticRoutes.map(r => `  <url>\n    <loc>${escapeXml(baseUrl + r)}</loc>\n    <changefreq>daily</changefreq>\n    <priority>${r === '/' ? '1.0' : '0.8'}</priority>\n  </url>`),
+    ...published.map(v => {
+      const lastMod = v.publishedAt ? new Date(v.publishedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+      return `  <url>\n    <loc>${escapeXml(`${baseUrl}/?v=${v.slug || v.id}`)}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>`;
+    })
+  ];
+
+  res.type('application/xml');
+  res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`);
+});
+
+app.get('/rss.xml', (req, res) => {
+  const db = readDB();
+  const host = req.get('host') || 'you-tube-resource-hub.vercel.app';
+  const proto = req.headers['x-forwarded-proto'] || 'https';
+  const baseUrl = `${proto}://${host}`;
+  const siteTitle = db.settings?.siteTitle || 'jacquestech';
+  const published = [...(db.videos || [])]
+    .filter(v => v.isPublished !== false)
+    .sort((a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0))
+    .slice(0, 30);
+
+  const escapeXml = (str) => String(str || '').replace(/[<>&'"]/g, (c) => ({
+    '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'
+  }[c]));
+
+  const items = published.map(v => `  <item>\n    <title>${escapeXml(v.title)}</title>\n    <link>${escapeXml(`${baseUrl}/?v=${v.slug || v.id}`)}</link>\n    <guid>${escapeXml(v.id)}</guid>\n    <pubDate>${new Date(v.publishedAt || Date.now()).toUTCString()}</pubDate>\n    <description>${escapeXml(v.description || '')}</description>\n  </item>`).join('\n');
+
+  res.type('application/rss+xml');
+  res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n<channel>\n  <title>${escapeXml(siteTitle)}</title>\n  <link>${escapeXml(baseUrl)}</link>\n  <description>Latest tutorials, software giveaways, and free downloads from ${escapeXml(siteTitle)}</description>\n${items}\n</channel>\n</rss>`);
 });
 
 // Global error handling middleware for JSON API

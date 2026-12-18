@@ -743,14 +743,29 @@ export default function AdminPage() {
                       return (
                         <div key={vid.id} className="p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 hover:bg-slate-900/60 transition-colors">
                           <div className="flex items-center gap-4 min-w-0">
-                            <img
-                              src={vid.thumbnailUrl}
-                              alt={vid.title}
-                              className="w-24 aspect-video rounded-lg object-cover shrink-0 border border-slate-800"
-                            />
+                            {vid.thumbnailUrl ? (
+                              <img
+                                src={vid.thumbnailUrl}
+                                alt={vid.title}
+                                className="w-24 aspect-video rounded-lg object-cover shrink-0 border border-slate-800"
+                              />
+                            ) : (
+                              <div className="w-24 aspect-video rounded-lg shrink-0 border border-slate-800 bg-slate-900 flex items-center justify-center text-[10px] font-bold uppercase text-slate-400">
+                                {vid.postType === 'giveaway' ? 'Giveaway' : vid.postType === 'material' ? 'Material' : 'Video'}
+                              </div>
+                            )}
                             <div className="min-w-0">
                               <h4 className="text-sm font-bold text-white truncate max-w-lg">{vid.title}</h4>
                               <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-400">
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                  vid.postType === 'giveaway'
+                                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                    : vid.postType === 'material'
+                                    ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
+                                    : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                                }`}>
+                                  {vid.postType === 'giveaway' ? 'Giveaway' : vid.postType === 'material' ? 'Material' : 'Video'}
+                                </span>
                                 <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 text-[11px]">
                                   {vid.category}
                                 </span>

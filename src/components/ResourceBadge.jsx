@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileText, Archive, Code2, ExternalLink, File, FileCode, HardDrive } from 'lucide-react';
+import { FileText, Archive, Code2, ExternalLink, File, FileCode, Smartphone, Monitor } from 'lucide-react';
 
 export default function ResourceBadge({ type, size, isExternal, className = '' }) {
   const t = (type || 'FILE').toUpperCase();
@@ -19,6 +19,12 @@ export default function ResourceBadge({ type, size, isExternal, className = '' }
   } else if (t === 'LINK') {
     bg = 'bg-sky-500/10 text-sky-400 border-sky-500/30';
     Icon = ExternalLink;
+  } else if (t === 'APK') {
+    bg = 'bg-lime-500/10 text-lime-400 border-lime-500/30';
+    Icon = Smartphone;
+  } else if (t === 'EXE' || t === 'MSI' || t === 'APP') {
+    bg = 'bg-violet-500/10 text-violet-400 border-violet-500/30';
+    Icon = Monitor;
   } else if (t === 'DOC') {
     bg = 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30';
     Icon = FileCode;

@@ -1,8 +1,8 @@
 import React from 'react';
-import { ExternalLink, Search, Coffee, Info, Mail, Video, Home } from 'lucide-react';
+import { ExternalLink, Search, Coffee, Gift, Package, Clock, Video, Home } from 'lucide-react';
 import YoutubeIcon from './YoutubeIcon';
 
-export default function Navbar({ settings, monetization, searchQuery, setSearchQuery, onNavigate }) {
+export default function Navbar({ settings, monetization, searchQuery, setSearchQuery, onNavigate, currentPath = '/' }) {
   const donation = monetization?.donations;
 
   const handleNavClick = (path) => {
@@ -12,6 +12,14 @@ export default function Navbar({ settings, monetization, searchQuery, setSearchQ
       window.location.pathname = path;
     }
   };
+
+  const mainTabs = [
+    { path: '/', label: 'Home', Icon: Home },
+    { path: '/recent', label: 'Recent', Icon: Clock },
+    { path: '/tutorials', label: 'Video Tutorials', Icon: Video },
+    { path: '/giveaways', label: 'Giveaways', Icon: Gift },
+    { path: '/materials', label: 'Materials', Icon: Package }
+  ];
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-800 bg-slate-950/85 backdrop-blur-md">
@@ -33,25 +41,24 @@ export default function Navbar({ settings, monetization, searchQuery, setSearchQ
           </button>
 
           {/* Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-1 pl-4 border-l border-slate-800/80 text-xs font-semibold text-slate-300">
-            <button
-              onClick={() => handleNavClick('/')}
-              className="px-3 py-1.5 rounded-lg hover:text-white hover:bg-slate-900 transition-colors cursor-pointer"
-            >
-              Home
-            </button>
-            <button
-              onClick={() => handleNavClick('/about')}
-              className="px-3 py-1.5 rounded-lg hover:text-white hover:bg-slate-900 transition-colors cursor-pointer"
-            >
-              About
-            </button>
-            <button
-              onClick={() => handleNavClick('/contact')}
-              className="px-3 py-1.5 rounded-lg hover:text-white hover:bg-slate-900 transition-colors cursor-pointer"
-            >
-              Contact
-            </button>
+          <nav className="hidden lg:flex items-center gap-1 pl-4 border-l border-slate-800/80 text-xs font-semibold">
+            {mainTabs.map(({ path, label, Icon }) => {
+              const isActive = currentPath === path || (path === '/' && currentPath === '');
+              return (
+                <button
+                  key={path}
+                  onClick={() => handleNavClick(path)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'bg-rose-600/15 text-rose-400 border border-rose-500/30'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-900 border border-transparent'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </nav>
         </div>
 
@@ -108,6 +115,29 @@ export default function Navbar({ settings, monetization, searchQuery, setSearchQ
           )}
         </div>
 
+      </div>
+
+      {/* Mobile / Tablet Scrollable Tabs */}
+      <div className="lg:hidden border-t border-slate-800/70 bg-slate-950/95">
+        <div className="max-w-7xl mx-auto px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {mainTabs.map(({ path, label, Icon }) => {
+            const isActive = currentPath === path || (path === '/' && currentPath === '');
+            return (
+              <button
+                key={path}
+                onClick={() => handleNavClick(path)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-rose-600/20 text-rose-400 border border-rose-500/30'
+                    : 'text-slate-300 bg-slate-900/70 border border-slate-800 hover:text-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </header>
   );
