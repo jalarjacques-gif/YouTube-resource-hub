@@ -372,6 +372,35 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
     }
   };
 
+  // Paste screenshot directly from clipboard (e.g. Win+Shift+S -> Ctrl+V) into a step card
+  const handlePasteStepImage = async (idx, e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith('image/')) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (!file) return;
+        try {
+          setCaptureProgress({ active: true, current: 1, total: 1, label: `Saving pasted screenshot for Step ${idx + 1}...` });
+          const dataUrl = await compressImageFileToDataUrl(file);
+          const url = await uploadStepImageDataUrl(dataUrl, `step-${idx + 1}`);
+          setFormData((prev) => {
+            const next = [...prev.steps];
+            next[idx] = { ...next[idx], screenshotUrl: url };
+            return { ...prev, steps: next };
+          });
+          setStepStatus({ text: `Pasted & saved screenshot for Step ${idx + 1}.`, type: 'success' });
+        } catch (err) {
+          setStepStatus({ text: 'Paste upload failed: ' + err.message, type: 'error' });
+        } finally {
+          setCaptureProgress({ active: false, current: 0, total: 0, label: '' });
+        }
+        break;
+      }
+    }
+  };
+
   const handleAddEmptyStep = () => {
     setFormData((prev) => {
       const nextNum = prev.steps.length + 1;
@@ -749,7 +778,7 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
           </div>
 
           <p className="text-[11px] text-slate-400 leading-relaxed">
-            <strong className="text-slate-300">Fast Workflow:</strong> Click <span className="text-rose-400 font-semibold">1. Auto-Extract Steps</span> first so AI reads your YouTube video&apos;s settings &amp; timestamps, then select your local <span className="text-sky-400 font-mono">.mp4</span> file with <span className="text-sky-400 font-semibold">2. Auto-Capture Screenshots</span> (processed locally in your browser — the video file is never uploaded).
+            <strong className="text-slate-200">How Screenshots Work:</strong> Button <span className="text-rose-400 font-semibold">1. Auto-Extract Steps</span> pulls the step text &amp; timestamps from YouTube (YouTube blocks external sites from cutting images directly from its player). Then click <span className="text-sky-400 font-semibold">2. Auto-Capture Screenshots from .mp4</span> to pick your local video file — your browser automatically cuts crisp screenshots for every step (the video is never uploaded). You can also click any step box and press <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-200 font-mono text-[10px]">Ctrl+V</kbd> to paste a snip directly!
             {localVideoName && (
               <span className="block mt-1 text-emerald-400 font-mono">
                 Loaded locally: {localVideoName} ({formatSecToTimestamp(localVideoDuration)})
@@ -797,7 +826,9 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
             {formData.steps.map((step, idx) => (
               <div
                 key={step.id || idx}
-                className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3 flex flex-col"
+                onPaste={(e) => handlePasteStepImage(idx, e)}
+                tabIndex={0}
+                className="p-4 rounded-2xl bg-slate-950 border border-slate-800 focus:border-sky-500/60 focus:outline-none space-y-3 flex flex-col"
               >
                 {/* Card Header: Step # + Reorder + Delete */}
                 <div className="flex items-center justify-between gap-2">
@@ -863,9 +894,10 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="text-center px-4 text-slate-600">
+                    <div className="text-center px-4 text-slate-500">
                       <ImageIcon className="w-7 h-7 mx-auto mb-1 opacity-60" />
-                      <p className="text-[11px]">No screenshot yet</p>
+                      <p className="text-[11px] font-medium text-slate-400">No screenshot yet</p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">Select .mp4 above, Upload Image, or Ctrl+V here</p>
                     </div>
                   )}
 

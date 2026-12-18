@@ -550,14 +550,14 @@ function parseChaptersFromText(text) {
   return chapters;
 }
 
-// Fetch basic YouTube metadata (oEmbed + public page description/duration)
+// Fetch basic YouTube metadata (oEmbed + public page description/duration + captions if available)
 async function fetchYouTubeMetadata(ytId, youtubeUrl) {
-  const result = { title: '', description: '', durationSeconds: 0 };
+  const result = { title: '', description: '', durationSeconds: 0, transcript: '' };
   if (!ytId) return result;
 
   try {
     const oembedRes = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${ytId}&format=json`, {
-      signal: AbortSignal.timeout(6000)
+      signal: AbortSignal.timeout(5000)
     });
     if (oembedRes.ok) {
       const ojson = await oembedRes.json();
@@ -571,7 +571,7 @@ async function fetchYouTubeMetadata(ytId, youtubeUrl) {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
         'Accept-Language': 'en-US,en;q=0.9'
       },
-      signal: AbortSignal.timeout(7000)
+      signal: AbortSignal.timeout(6000)
     });
     if (watchRes.ok) {
       const html = await watchRes.text();
@@ -584,6 +584,27 @@ async function fetchYouTubeMetadata(ytId, youtubeUrl) {
       const lenMatch = html.match(/"lengthSeconds":"(\d+)"/);
       if (lenMatch) {
         result.durationSeconds = parseInt(lenMatch[1], 10) || 0;
+      }
+
+      // Extract timed caption track if present so text-mode fallback still knows exact timestamps
+      const capMatch = html.match(/"captionTracks":\[\{"baseUrl":"((?:\\.|[^"\\])*)"/);
+      if (capMatch) {
+        try {
+          const capUrl = JSON.parse(`"${capMatch[1]}"`) + '&fmt=json3';
+          const capRes = await fetch(capUrl, { signal: AbortSignal.timeout(4000) });
+          if (capRes.ok) {
+            const capJson = await capRes.json();
+            const lines = [];
+            for (const ev of capJson.events || []) {
+              const text = (ev.segs || []).map((s) => s.utf8 || '').join('').replace(/\s+/g, ' ').trim();
+              if (text) {
+                const sec = Math.floor((ev.tStartMs || 0) / 1000);
+                lines.push(`[${formatTimestamp(sec)}] ${text}`);
+              }
+            }
+            result.transcript = lines.join('\n').slice(0, 14000);
+          }
+        } catch {}
       }
     }
   } catch (e) {}
@@ -965,42 +986,71 @@ app.post('/api/admin/extract-steps', authenticateToken, async (req, res) => {
     const parsedChapters = parseChaptersFromText(effectiveDesc);
 
     const callGemini = async (parts) => {
-      const models = ['gemini-3.5-flash-lite', 'gemini-3.0-flash', 'gemini-2.5-flash'];
+      const models = [
+        'gemini-3.5-flash-lite',
+        'gemini-3.5-flash',
+        'gemini-3.6-flash',
+        'gemini-3-flash-preview',
+        'gemini-3.0-flash',
+        'gemini-2.5-flash'
+      ];
       let lastErr = null;
 
       for (const model of models) {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const gRes = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature: 0.2
-            }
-          }),
-          signal: AbortSignal.timeout(45000)
-        });
-        const gJson = await gRes.json();
-        if (gRes.ok) {
-          const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-          return JSON.parse(cleaned);
-        }
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const gRes = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.2
+              }
+            }),
+            signal: AbortSignal.timeout(30000)
+          });
+          const gJson = await gRes.json();
+          if (gRes.ok) {
+            const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+            return JSON.parse(cleaned);
+          }
 
-        const msg = gJson?.error?.message || `Gemini HTTP ${gRes.status}`;
-        lastErr = new Error(msg);
-        // Retry with fallback model only if this model ID is deprecated/unavailable
-        const isModelAvailabilityError =
-          gRes.status === 404 ||
-          /no longer available|not found|not supported|deprecated/i.test(msg);
-        if (!isModelAvailabilityError) {
-          throw lastErr;
+          const msg = gJson?.error?.message || `Gemini HTTP ${gRes.status}`;
+          lastErr = new Error(msg);
+
+          // Fail immediately on invalid credentials or malformed payload
+          if (gRes.status === 400 || gRes.status === 401 || gRes.status === 403) {
+            const isDeprecatedOrMissing = /no longer available|not found|not supported|deprecated/i.test(msg);
+            if (!isDeprecatedOrMissing) {
+              throw lastErr;
+            }
+          }
+
+          // Retry next model on 404, 429, 500, 503, high demand, overload, or deprecation
+          const shouldTryNext =
+            gRes.status === 404 ||
+            gRes.status === 429 ||
+            gRes.status >= 500 ||
+            /high demand|overloaded|temporarily unavailable|try again later|no longer available|not found|not supported|deprecated|resource exhausted/i.test(msg);
+
+          if (!shouldTryNext) {
+            throw lastErr;
+          }
+          await new Promise((r) => setTimeout(r, 400));
+        } catch (err) {
+          lastErr = err;
+          // Stop immediately for explicit auth/bad-key errors thrown above
+          if (/API key not valid|PERMISSION_DENIED/i.test(err.message)) {
+            throw err;
+          }
+          await new Promise((r) => setTimeout(r, 300));
         }
       }
 
-      throw lastErr || new Error('No compatible Gemini model available');
+      throw lastErr || new Error('No compatible Gemini model available right now');
     };
 
     // Method A: Gemini analyzing captured frames from local MP4 (if provided)
@@ -1109,16 +1159,16 @@ Return strict JSON:
       } catch (videoErr) {
         console.warn('Gemini YouTube URL direct analysis failed:', videoErr.message);
 
-        // Method C: Gemini from chapters/description text if URL wasn't public or readable
-        if (effectiveDesc || effectiveTitle) {
+        // Method C: Gemini from transcript / chapters / description text if video URL endpoint had high demand or wasn't readable
+        if (ytMeta.transcript || effectiveDesc || effectiveTitle) {
           try {
             const textResult = await callGemini([
               {
-                text: `Convert the following YouTube tutorial information into ${desiredCount} clear chronological step-by-step instructions.
+                text: `Convert the following YouTube tutorial information into ${desiredCount} clear chronological step-by-step instructions from start screen to end screen.
 Title: ${effectiveTitle}
 Duration: ${ytMeta.durationSeconds ? `${ytMeta.durationSeconds} seconds` : 'Unknown'}
-Description/Notes:
-${effectiveDesc}
+${effectiveDesc ? `Description/Notes:\n${effectiveDesc}\n` : ''}
+${ytMeta.transcript ? `Timestamped Transcript:\n${ytMeta.transcript}\n` : ''}
 
 Return strict JSON:
 {
@@ -1142,8 +1192,8 @@ Return strict JSON:
               title: textResult.title || effectiveTitle,
               overview: textResult.overview || '',
               durationSeconds: ytMeta.durationSeconds,
-              source: 'gemini-text',
-              warning: `Note: Direct YouTube video access returned (${videoErr.message}). Steps were generated from the video title & description. Select your local .mp4 to capture & analyze exact screens!`
+              source: ytMeta.transcript ? 'gemini-transcript' : 'gemini-text',
+              warning: `Note: Direct YouTube video stream returned (${videoErr.message}). Steps were generated from ${ytMeta.transcript ? 'the video transcript' : 'title & description'}. Now click "2. Auto-Capture Screenshots from .mp4" to cut the matching screenshots!`
             });
           } catch {}
         }
