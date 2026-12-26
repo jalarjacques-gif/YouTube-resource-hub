@@ -345,7 +345,7 @@ export default function App() {
             )}
             <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
               {isRecent
-                ? 'Recent Uploads (Latest 6 Per Page)'
+                ? 'Recent Uploads'
                 : isTutorials
                 ? 'All Video Tutorials'
                 : isGiveaways
