@@ -58,6 +58,8 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
   const [localVideoDuration, setLocalVideoDuration] = useState(0);
   const [captureProgress, setCaptureProgress] = useState({ active: false, current: 0, total: 0, label: '' });
   const localVideoInputRef = useRef(null);
+  const [pullingMeta, setPullingMeta] = useState(false);
+  const [metaStatus, setMetaStatus] = useState({ text: '', type: '' });
 
   useEffect(() => {
     return () => {
@@ -561,6 +563,72 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
     }));
   };
 
+  // Pull cover image, title & description automatically from a Giveaway / Software page URL
+  const handlePullUrlMeta = async (targetUrl) => {
+    const cleanUrl = (targetUrl || formData.giveawayConfig?.officialUrl || '').trim();
+    if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
+      setMetaStatus({ text: 'Paste a valid https:// giveaway URL first.', type: 'error' });
+      return;
+    }
+
+    setPullingMeta(true);
+    setMetaStatus({ text: 'Fetching cover image & details from link...', type: 'info' });
+    try {
+      const res = await fetch('/api/admin/fetch-url-meta', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ url: cleanUrl })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not pull details');
+
+      setFormData((prev) => ({
+        ...prev,
+        thumbnailUrl: data.imageUrl || prev.thumbnailUrl,
+        title: prev.title || data.title || '',
+        description: prev.description || data.description || ''
+      }));
+
+      if (data.imageUrl) {
+        setMetaStatus({ text: 'Pulled cover image & details from the giveaway page!', type: 'success' });
+      } else {
+        setMetaStatus({ text: 'Page loaded, but no cover image meta tag was found. You can paste an image URL or Ctrl+V an image into Thumbnail Preview.', type: 'error' });
+      }
+    } catch (err) {
+      setMetaStatus({ text: err.message, type: 'error' });
+    } finally {
+      setPullingMeta(false);
+    }
+  };
+
+  // Upload or paste custom thumbnail image
+  const handleThumbnailUpload = async (file) => {
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file);
+      const url = await uploadStepImageDataUrl(dataUrl, 'thumb');
+      setFormData((prev) => ({ ...prev, thumbnailUrl: url }));
+    } catch (err) {
+      setMetaStatus({ text: 'Thumbnail upload failed: ' + err.message, type: 'error' });
+    }
+  };
+
+  const handleThumbnailPaste = async (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith('image/')) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (file) await handleThumbnailUpload(file);
+        break;
+      }
+    }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!formData.title) return;
@@ -687,16 +755,34 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
               <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
                 Official Giveaway / Promo Registration URL (Optional)
               </label>
-              <input
-                type="url"
-                placeholder="https://vendor.com/giveaway-promo"
-                value={formData.giveawayConfig?.officialUrl || ''}
-                onChange={(e) => setFormData((prev) => ({
-                  ...prev,
-                  giveawayConfig: { ...(prev.giveawayConfig || {}), officialUrl: e.target.value }
-                }))}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
-              />
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="url"
+                  placeholder="https://www.giveawayoftheday.com/..."
+                  value={formData.giveawayConfig?.officialUrl || ''}
+                  onChange={(e) => setFormData((prev) => ({
+                    ...prev,
+                    giveawayConfig: { ...(prev.giveawayConfig || {}), officialUrl: e.target.value }
+                  }))}
+                  className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                />
+                <button
+                  type="button"
+                  disabled={pullingMeta}
+                  onClick={() => handlePullUrlMeta(formData.giveawayConfig?.officialUrl)}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
+                >
+                  {pullingMeta ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5" />}
+                  <span>{pullingMeta ? 'Pulling...' : 'Pull Image & Info'}</span>
+                </button>
+              </div>
+              {metaStatus.text && (
+                <p className={`text-[11px] mt-1.5 ${
+                  metaStatus.type === 'success' ? 'text-emerald-400' : metaStatus.type === 'error' ? 'text-rose-400' : 'text-sky-400'
+                }`}>
+                  {metaStatus.text}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -739,12 +825,16 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
           </div>
         </div>
 
-        {/* Thumbnail Preview */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-            Thumbnail Preview
+        {/* Thumbnail Preview + Manual URL / Upload / Paste */}
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+            Cover Image / Thumbnail
           </label>
-          <div className="aspect-video rounded-xl border border-slate-800 bg-slate-950 overflow-hidden relative flex items-center justify-center">
+          <div
+            onPaste={handleThumbnailPaste}
+            tabIndex={0}
+            className="aspect-video rounded-xl border border-slate-800 focus:border-rose-500 focus:outline-none bg-slate-950 overflow-hidden relative flex items-center justify-center group"
+          >
             {formData.thumbnailUrl ? (
               <img
                 src={formData.thumbnailUrl}
@@ -752,9 +842,32 @@ export default function AdminVideoForm({ initialData, categories, onSave, onCanc
                 className="w-full h-full object-cover"
               />
             ) : (
-              <span className="text-xs text-slate-600 text-center px-2">Paste YouTube URL to auto-load</span>
+              <span className="text-[11px] text-slate-500 text-center px-3">
+                Auto-loads from YouTube/Giveaway URL, upload below, or click &amp; press Ctrl+V
+              </span>
             )}
+            <label className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-950/90 hover:bg-rose-600 text-white text-[10px] font-semibold border border-slate-700 cursor-pointer transition-colors">
+              <Upload className="w-3 h-3" />
+              <span>Upload</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleThumbnailUpload(f);
+                  e.target.value = '';
+                }}
+              />
+            </label>
           </div>
+          <input
+            type="text"
+            placeholder="Or paste image URL (https://...)"
+            value={formData.thumbnailUrl}
+            onChange={(e) => setFormData({ ...formData, thumbnailUrl: e.target.value })}
+            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-300 placeholder-slate-600 focus:outline-none focus:border-rose-500"
+          />
         </div>
       </div>
 

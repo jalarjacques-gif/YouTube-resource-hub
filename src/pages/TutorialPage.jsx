@@ -203,6 +203,17 @@ export default function TutorialPage({
           </div>
         </section>
 
+        {/* Cover Image Banner (Shown for Giveaways / Materials without an embedded YouTube player) */}
+        {!video.youtubeId && video.thumbnailUrl && (
+          <section className="rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-800 bg-slate-900/60 shadow-xl">
+            <img
+              src={video.thumbnailUrl}
+              alt={video.title}
+              className="w-full max-h-[420px] object-contain mx-auto bg-slate-950"
+            />
+          </section>
+        )}
+
         {/* Giveaway License & Activation Card */}
         {isGiveaway && video.giveawayConfig && (
           <section className="bg-gradient-to-br from-emerald-950/35 via-slate-900 to-slate-900 border border-emerald-700/40 rounded-2xl sm:rounded-3xl p-5 sm:p-7 shadow-xl space-y-4">

@@ -1323,6 +1323,84 @@ app.post('/api/admin/import-db', authenticateToken, async (req, res) => {
   }
 });
 
+// 10b. Fetch OpenGraph / Meta Image & Title from Giveaway / Software URL
+app.post('/api/admin/fetch-url-meta', authenticateToken, async (req, res) => {
+  try {
+    const rawUrl = (req.body?.url || '').trim();
+    if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+      return res.status(400).json({ error: 'Please provide a valid http:// or https:// URL' });
+    }
+
+    const parsedUrl = new URL(rawUrl);
+    const host = parsedUrl.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host.startsWith('192.168.') ||
+      host.startsWith('10.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return res.status(400).json({ error: 'Private or local URLs are not allowed' });
+    }
+
+    const pageRes = await fetch(rawUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml'
+      },
+      signal: AbortSignal.timeout(9000)
+    });
+
+    if (!pageRes.ok) {
+      return res.status(400).json({ error: `Target site returned HTTP ${pageRes.status}` });
+    }
+
+    const html = await pageRes.text();
+    const decodeEntities = (str) =>
+      String(str || '')
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .trim();
+
+    const extractMeta = (attr, name) => {
+      const re1 = new RegExp(`<meta[^>]+${attr}=["']${name}["'][^>]+content=["']([^"']+)["']`, 'i');
+      const re2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+${attr}=["']${name}["']`, 'i');
+      const m = html.match(re1) || html.match(re2);
+      return m ? decodeEntities(m[1]) : '';
+    };
+
+    let imageUrl =
+      extractMeta('property', 'og:image') ||
+      extractMeta('name', 'twitter:image') ||
+      extractMeta('property', 'og:image:secure_url');
+
+    // Fallback: look for main screenshot/product image inside article body if no og:image
+    if (!imageUrl) {
+      const imgMatch = html.match(/<img[^>]+src=["']([^"']+\.(?:jpg|jpeg|png|webp)(?:\?[^"']*)?)["']/i);
+      if (imgMatch) imageUrl = decodeEntities(imgMatch[1]);
+    }
+
+    if (imageUrl) {
+      try {
+        imageUrl = new URL(imageUrl, rawUrl).href;
+      } catch {}
+    }
+
+    const ogTitle = extractMeta('property', 'og:title') || extractMeta('name', 'twitter:title');
+    const titleTagMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+    const title = ogTitle || (titleTagMatch ? decodeEntities(titleTagMatch[1]) : '');
+    const description = extractMeta('property', 'og:description') || extractMeta('name', 'description');
+
+    return res.json({ imageUrl, title, description });
+  } catch (err) {
+    return res.status(500).json({ error: 'Could not fetch page details: ' + err.message });
+  }
+});
+
 // 11. SEO Endpoints: robots.txt, sitemap.xml, rss.xml
 app.get('/robots.txt', (req, res) => {
   const host = req.get('host') || 'you-tube-resource-hub.vercel.app';
