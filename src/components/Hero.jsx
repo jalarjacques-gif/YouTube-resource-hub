@@ -1,7 +1,18 @@
 import React from 'react';
-import { Sparkles, Download, Layers, PlayCircle, ExternalLink, Search } from 'lucide-react';
+import { Sparkles, Download, Layers, PlayCircle, ExternalLink, Search, Gift } from 'lucide-react';
 
-export default function Hero({ settings, categories, selectedCategory, onSelectCategory, searchQuery, setSearchQuery, totalVideos, totalResources }) {
+export default function Hero({
+  settings,
+  categories,
+  selectedCategory,
+  onSelectCategory,
+  searchQuery,
+  setSearchQuery,
+  totalVideos,
+  totalGiveaways = 0,
+  totalResources,
+  showFilters = false
+}) {
   return (
     <div className="relative border-b border-slate-900 bg-gradient-to-b from-slate-900/50 via-slate-950 to-slate-950 pt-8 pb-8">
       {/* Background glow decoration */}
@@ -63,7 +74,15 @@ export default function Hero({ settings, categories, selectedCategory, onSelectC
                 <PlayCircle className="w-4 h-4" />
                 <span>{totalVideos}</span>
               </div>
-              <div className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">Videos</div>
+              <div className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">Tutorials</div>
+            </div>
+            <div className="w-px h-8 bg-slate-800" />
+            <div className="text-center px-2">
+              <div className="flex items-center justify-center gap-1.5 text-emerald-400 font-bold text-lg">
+                <Gift className="w-4 h-4" />
+                <span>{totalGiveaways}</span>
+              </div>
+              <div className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">Giveaways</div>
             </div>
             <div className="w-px h-8 bg-slate-800" />
             <div className="text-center px-2">
@@ -71,7 +90,7 @@ export default function Hero({ settings, categories, selectedCategory, onSelectC
                 <Download className="w-4 h-4" />
                 <span>{totalResources}</span>
               </div>
-              <div className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">Downloads</div>
+              <div className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">Materials</div>
             </div>
           </div>
         </div>
@@ -90,29 +109,31 @@ export default function Hero({ settings, categories, selectedCategory, onSelectC
           </div>
         </div>
 
-        {/* Categories Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none pt-2">
-          <span className="text-xs text-slate-500 font-semibold uppercase tracking-wider flex items-center gap-1 shrink-0 mr-1">
-            <Layers className="w-3.5 h-3.5" />
-            Filter:
-          </span>
-          {categories.map((cat) => {
-            const isSelected = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                onClick={() => onSelectCategory(cat)}
-                className={`text-xs px-3.5 py-1.5 rounded-full font-medium transition-all whitespace-nowrap cursor-pointer ${
-                  isSelected
-                    ? 'bg-rose-600 text-white shadow-md shadow-rose-900/30'
-                    : 'bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
+        {/* Categories Pills (only shown when filtering a video list) */}
+        {showFilters && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none pt-2">
+            <span className="text-xs text-slate-500 font-semibold uppercase tracking-wider flex items-center gap-1 shrink-0 mr-1">
+              <Layers className="w-3.5 h-3.5" />
+              Filter:
+            </span>
+            {categories.map((cat) => {
+              const isSelected = selectedCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  onClick={() => onSelectCategory(cat)}
+                  className={`text-xs px-3.5 py-1.5 rounded-full font-medium transition-all whitespace-nowrap cursor-pointer ${
+                    isSelected
+                      ? 'bg-rose-600 text-white shadow-md shadow-rose-900/30'
+                      : 'bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
       </div>
     </div>

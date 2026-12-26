@@ -18,7 +18,7 @@ import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import DisclaimerPage from './pages/DisclaimerPage';
 
-import { Video, Search, Sparkles, Clock, Gift, Package, Download, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { Video, Search, Sparkles, Clock, Gift, Package, Download, ChevronLeft, ChevronRight, ExternalLink, Camera, ArrowRight, CheckCircle2 } from 'lucide-react';
 import ResourceBadge from './components/ResourceBadge';
 
 export default function App() {
@@ -290,6 +290,9 @@ export default function App() {
   });
 
   const totalResources = videos.reduce((acc, v) => acc + (v.resources?.length || 0), 0);
+  const tutorialCount = videos.filter((v) => (v.postType || 'video') === 'video' || !!v.youtubeId).length;
+  const giveawayCount = videos.filter((v) => (v.postType || 'video') === 'giveaway').length;
+  const showHomeOverview = isHome && !q;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-rose-500 selection:text-white">
@@ -313,8 +316,10 @@ export default function App() {
           onSelectCategory={setSelectedCategory}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
-          totalVideos={videos.length}
+          totalVideos={tutorialCount}
+          totalGiveaways={giveawayCount}
           totalResources={totalResources}
+          showFilters={false}
         />
       )}
 
@@ -331,64 +336,197 @@ export default function App() {
           />
         )}
 
-        {/* Section Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-6 pt-2">
-          <div className="flex items-center gap-2.5">
-            {isRecent ? (
-              <Clock className="w-5 h-5 text-sky-400" />
-            ) : isGiveaways ? (
-              <Gift className="w-5 h-5 text-emerald-400" />
-            ) : isMaterials ? (
-              <Package className="w-5 h-5 text-amber-400" />
-            ) : (
-              <Video className="w-5 h-5 text-rose-500" />
-            )}
-            <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-              {isRecent
-                ? 'Recent Uploads'
-                : isTutorials
-                ? 'All Video Tutorials'
-                : isGiveaways
-                ? 'Software Giveaways & Free Licenses'
-                : isMaterials
-                ? 'Downloadable Materials (ZIP, APK, EXE, PDF & Links)'
-                : selectedCategory === 'All'
-                ? 'All Tutorial Resources & Giveaways'
-                : `${selectedCategory} Tutorials`}
-            </h1>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">
-              {isMaterials ? filteredMaterials.length : filteredVideos.length}
-            </span>
-          </div>
+        {/* Section Header (Hidden when showing Home Overview) */}
+        {!showHomeOverview && (
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-6 pt-2">
+            <div className="flex items-center gap-2.5">
+              {isRecent ? (
+                <Clock className="w-5 h-5 text-sky-400" />
+              ) : isGiveaways ? (
+                <Gift className="w-5 h-5 text-emerald-400" />
+              ) : isMaterials ? (
+                <Package className="w-5 h-5 text-amber-400" />
+              ) : (
+                <Video className="w-5 h-5 text-rose-500" />
+              )}
+              <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                {isRecent
+                  ? 'Recent Uploads'
+                  : isTutorials
+                  ? 'All Video Tutorials'
+                  : isGiveaways
+                  ? 'Software Giveaways & Free Licenses'
+                  : isMaterials
+                  ? 'Downloadable Materials (ZIP, APK, EXE, PDF & Links)'
+                  : `Search Results for "${searchQuery}"`}
+              </h1>
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">
+                {isMaterials ? filteredMaterials.length : filteredVideos.length}
+              </span>
+            </div>
 
-          <div className="flex items-center gap-2">
-            {isGiveaways && (
-              <div className="inline-flex rounded-xl bg-slate-900 border border-slate-800 p-1 text-xs">
-                <button
-                  onClick={() => setGiveawayFilter('all')}
-                  className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${giveawayFilter === 'all' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`}
-                >
-                  All Giveaways
-                </button>
-                <button
-                  onClick={() => setGiveawayFilter('active')}
-                  className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${giveawayFilter === 'active' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`}
-                >
-                  Active Only
-                </button>
+            <div className="flex items-center gap-2">
+              {isGiveaways && (
+                <div className="inline-flex rounded-xl bg-slate-900 border border-slate-800 p-1 text-xs">
+                  <button
+                    onClick={() => setGiveawayFilter('all')}
+                    className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${giveawayFilter === 'all' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`}
+                  >
+                    All Giveaways
+                  </button>
+                  <button
+                    onClick={() => setGiveawayFilter('active')}
+                    className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${giveawayFilter === 'active' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`}
+                  >
+                    Active Only
+                  </button>
+                </div>
+              )}
+
+              {searchQuery && !isHome && (
+                <p className="text-xs text-slate-400">
+                  Showing results for <span className="text-white font-semibold">"{searchQuery}"</span>
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* HOME WEBSITE OVERVIEW / SUMMARY (No uploaded video grid) */}
+        {showHomeOverview ? (
+          <div className="space-y-10 pt-2">
+            {/* Website Summary Card */}
+            <section className="bg-slate-900/70 border border-slate-800/90 rounded-3xl p-6 sm:p-8 shadow-xl">
+              <div className="max-w-3xl">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold uppercase tracking-wider mb-3">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>About {settings?.siteTitle || 'jacquestech'}</span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+                  Step-by-Step Tech Guides, Software Giveaways &amp; Free Downloads
+                </h2>
+                <p className="text-sm text-slate-300 mt-3 leading-relaxed">
+                  {settings?.bio || 'Official companion portal for jacquestech tutorials, code downloads, project assets, and tech guides.'}{' '}
+                  Every tutorial is organized clearly with screen-by-screen visual guides, downloadable tools, and full video walkthroughs so you can follow along without confusion.
+                </p>
               </div>
-            )}
+            </section>
 
-            {searchQuery && (
-              <p className="text-xs text-slate-400">
-                Showing results for <span className="text-white font-semibold">"{searchQuery}"</span>
-              </p>
-            )}
+            {/* 4 Interactive Website Sections */}
+            <section className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base sm:text-lg font-bold text-white">Explore What&apos;s Inside</h3>
+                <span className="text-xs text-slate-400">Choose a section below to browse</span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {[
+                  {
+                    path: '/recent',
+                    title: 'Recent Uploads',
+                    count: `${videos.length} Total Posts`,
+                    desc: 'Browse all newly published video tutorials, software giveaways, and downloadable files in one chronological feed.',
+                    Icon: Clock,
+                    accent: 'text-sky-400 bg-sky-500/10 border-sky-500/20',
+                    hoverBorder: 'hover:border-sky-500/40'
+                  },
+                  {
+                    path: '/tutorials',
+                    title: 'Video Tutorials',
+                    count: `${tutorialCount} Tutorials`,
+                    desc: 'Watch tech walkthroughs paired with start-to-finish screenshot guides and clear step instructions.',
+                    Icon: Video,
+                    accent: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
+                    hoverBorder: 'hover:border-rose-500/40'
+                  },
+                  {
+                    path: '/giveaways',
+                    title: 'Software Giveaways',
+                    count: `${giveawayCount} Giveaways`,
+                    desc: 'Claim official limited-time software promotions, free Pro license keys, and activation instructions.',
+                    Icon: Gift,
+                    accent: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+                    hoverBorder: 'hover:border-emerald-500/40'
+                  },
+                  {
+                    path: '/materials',
+                    title: 'Downloadable Materials',
+                    count: `${totalResources} Files & Links`,
+                    desc: 'Access all ZIP starter kits, Android APKs, Windows EXEs, PDF cheat sheets, and cloud links sorted newest first.',
+                    Icon: Package,
+                    accent: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
+                    hoverBorder: 'hover:border-amber-500/40'
+                  }
+                ].map(({ path, title, count, desc, Icon, accent, hoverBorder }) => (
+                  <button
+                    key={path}
+                    type="button"
+                    onClick={() => handleNavigate(path)}
+                    className={`group text-left p-6 rounded-2xl bg-slate-900/80 border border-slate-800 ${hoverBorder} transition-all shadow-lg hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between space-y-4`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className={`w-11 h-11 rounded-xl border flex items-center justify-center ${accent}`}>
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <span className="text-xs font-mono font-semibold text-slate-400 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
+                          {count}
+                        </span>
+                      </div>
+                      <h4 className="text-base sm:text-lg font-bold text-white group-hover:text-rose-400 transition-colors">
+                        {title}
+                      </h4>
+                      <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                        {desc}
+                      </p>
+                    </div>
+                    <div className="pt-3 border-t border-slate-800/70 flex items-center justify-between text-xs font-semibold text-rose-400">
+                      <span>Open {title}</span>
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* How This Website Helps You */}
+            <section className="bg-slate-900/50 border border-slate-800/80 rounded-3xl p-6 sm:p-8 space-y-5">
+              <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                <span>How This Website Works</span>
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-rose-400 uppercase tracking-wider">
+                    <Camera className="w-4 h-4" />
+                    <span>1. Visual Step Guides</span>
+                  </div>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Every tutorial breaks settings down into clear screenshots and instructions from start screen to end screen.
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-emerald-400 uppercase tracking-wider">
+                    <Download className="w-4 h-4" />
+                    <span>2. 100% Free Downloads</span>
+                  </div>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Download project files, APKs, EXEs, PDFs, and official giveaway licenses directly with no signup required.
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-sky-400 uppercase tracking-wider">
+                    <Video className="w-4 h-4" />
+                    <span>3. Full Video Walkthroughs</span>
+                  </div>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Jump straight to any timestamp in the compact video player or tap fullscreen whenever you want to watch the full guide.
+                  </p>
+                </div>
+              </div>
+            </section>
           </div>
-        </div>
-
-        {/* MATERIALS VIEW (Latest downloadable files/APKs/EXEs/ZIPs/PDFs listed top) */}
-        {isMaterials ? (
+        ) : isMaterials ? (
           <div className="space-y-6">
             {/* Material Type Filter Pills */}
             <div className="flex flex-wrap items-center gap-2">
