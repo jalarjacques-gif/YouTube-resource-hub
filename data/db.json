@@ -36,7 +36,17 @@
       "bannerMessage": "Your free download is preparing...",
       "bannerLink": ""
     },
-    "affiliates": [],
+    "affiliates": [
+      {
+        "title": "EARN REWARDS BY BROWSING WEBSITES",
+        "partner": "RewardJoy",
+        "badge": "SPECIAL OFFER",
+        "description": "Earn rewards by browsing websites, playing games and answering surveys.\nAll on the go!",
+        "link": "https://www.rewardjoy.com/?r=Jarzman",
+        "category": "Developer Tools",
+        "id": "aff-1798577972204"
+      }
+    ],
     "donations": {
       "enabled": true,
       "platform": "BuyMeACoffee",
