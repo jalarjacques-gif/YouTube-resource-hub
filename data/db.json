@@ -64,6 +64,41 @@
   ],
   "videos": [
     {
+      "id": "vid-1798628262221",
+      "slug": "endnote-20-official-license-activation-guide-windows-macos-6017",
+      "postType": "material",
+      "title": "EndNote 20 Official License & Activation Guide (Windows & macOS)",
+      "youtubeUrl": "",
+      "youtubeId": null,
+      "thumbnailUrl": "",
+      "description": "EndNote 20 by Clarivate is a professional reference management tool used by researchers, students, and academic writers to organize citations and format bibliographies automatically.\n\nWhat Is Included in This Guide:\n• How to claim a 100% free 30-day official EndNote 20 trial from Clarivate\n• How students and faculty can activate EndNote 20 through a university or institutional site license\n• Step-by-step installation and product key activation instructions for Windows and macOS\n• Troubleshooting tips for common license or Word plugin (\"Cite While You Write\") errors\n\nSystem Requirements:\n• Windows 10 / 11 (64-bit) or macOS 10.14+\n• Microsoft Word 2016 or later (for Cite While You Write integration)\n• Minimum 600 MB available disk space\n\nNote: Always download EndNote installers and obtain valid license keys from Clarivate (endnote.com) or your institution's official software portal.",
+      "category": "All",
+      "tags": [
+        "EndNote 20",
+        "Reference Manager",
+        "Academic Tools",
+        "License Guide",
+        "PDF"
+      ],
+      "publishedAt": "2026-12-30T10:57:42.221Z",
+      "isPublished": true,
+      "featured": false,
+      "views": 0,
+      "steps": [],
+      "resources": [
+        {
+          "id": "res-1798628072442",
+          "title": "Download EndNote 20",
+          "type": "LINK",
+          "isExternal": true,
+          "url": "https://supportcenter.clarivate.com/s/article/Download-EndNote?language=en_US",
+          "size": "Cloud",
+          "note": "",
+          "downloads": 0
+        }
+      ]
+    },
+    {
       "id": "vid-1798628202911",
       "slug": "endnote-20-official-license-activation-guide-windows-macos-7704",
       "postType": "material",
